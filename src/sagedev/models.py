@@ -18,8 +18,7 @@ class Record:
     def __post_init__(self) -> None:
         if type(self.schema_version) is not int or self.schema_version != 1:
             raise ValueError("unsupported schema version")
-        if datetime.fromisoformat(self.created_at).utcoffset() != timedelta(0):
-            raise ValueError("expected a UTC timestamp")
+        validate_utc(self.created_at)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -33,8 +32,8 @@ class Project(Record):
         validate_text(self.name)
         if not isinstance(self.id, str) or str(UUID(self.id)) != self.id:
             raise ValueError("invalid project ID")
-        if not isinstance(self.description, str):
-            raise ValueError("invalid description")
+        if self.description != "":
+            validate_text(self.description)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -52,3 +51,39 @@ class Context(Record):
                 raise ValueError("expected a list")
             for item in items:
                 validate_text(item)
+
+
+@dataclass(frozen=True, kw_only=True)
+class Decision(Record):
+    id: str
+    text: str
+    rationale: str
+    date: str
+    approval: dict[str, object]
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        validate_decision_id(self.id)
+        validate_text(self.text)
+        validate_text(self.rationale)
+        validate_utc(self.date)
+        if not isinstance(self.approval, dict) or self.approval.keys() != {
+            "reviewer", "time", "revision", "decision", "rationale"
+        }:
+            raise ValueError("expected approval reviewer, time, revision, decision and rationale")
+        validate_text(self.approval["reviewer"])
+        validate_utc(self.approval["time"])
+        validate_text(self.approval["rationale"])
+        if (type(self.approval["revision"]) is not int or self.approval["revision"] != 1
+                or self.approval["decision"] != "approved"):
+            raise ValueError("expected approval of decision revision 1")
+
+
+def validate_decision_id(value: str) -> None:
+    if not isinstance(value, str) or str(UUID(value)) != value:
+        raise ValueError("expected a canonical UUID for decision ID")
+
+
+def validate_utc(value: str) -> None:
+    if not isinstance(value, str) or datetime.fromisoformat(value).utcoffset() != timedelta(0):
+        raise ValueError("expected a UTC timestamp")

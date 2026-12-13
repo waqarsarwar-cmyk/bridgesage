@@ -9,7 +9,7 @@ import pytest
 def run(root, *args, code=0):
     result = subprocess.run(
         [sys.executable, "-m", "sagedev", *args], cwd=root,
-        capture_output=True, text=True, timeout=15,
+        capture_output=True, encoding="utf-8", timeout=15,
     )
     assert result.returncode == code, result.stderr
     if code:

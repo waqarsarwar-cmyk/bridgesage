@@ -1,13 +1,18 @@
 """Single-writer storage with fixed record paths and atomic directory publication."""
 
 import json
+import os
 import stat
 from dataclasses import asdict, fields
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import TypeVar
 
 from .errors import Conflict, InvalidInput, MissingProject, StorageError
-from .models import Context, Project, Record
+from .models import Context, Decision, Project, Record
+
+StoredRecord = TypeVar("StoredRecord", Project, Context, Decision)
+_RECORD_NAMES = {Project: "project.json", Context: "context.json"}
 
 
 def _check_link(path: Path) -> int:
@@ -19,23 +24,53 @@ def _check_link(path: Path) -> int:
     return info.st_mode
 
 
+def _absolute(path: Path) -> Path:
+    parts = path.parts[1:] if path.anchor else path.parts
+    if (".." in parts or (path.anchor and not path.is_absolute())
+            or any("\x00" in part for part in parts)
+            or (os.name == "nt" and (
+                path.drive.startswith(("\\\\?\\", "\\\\.\\"))
+                or _windows_reserved(path) or any(
+                    ":" in part or part.endswith((" ", ".")) for part in parts
+                )
+            ))):
+        raise InvalidInput("unsafe path")
+    return path.absolute()
+
+
+def _windows_reserved(path: Path) -> bool:
+    is_reserved = getattr(os.path, "isreserved", None)
+    if is_reserved is not None:
+        return is_reserved(path)
+    return any(Path(part).is_reserved() for part in path.parts[1 if path.anchor else 0:])
+
+
+def _check_directory(path: Path) -> None:
+    for directory in (*reversed(path.parents), path):
+        if not stat.S_ISDIR(_check_link(directory)):
+            raise InvalidInput("path must point to an existing directory")
+
+
 def _workspace(root: Path) -> Path:
-    if ".." in root.parts or (root.drive and not root.is_absolute()):
-        raise InvalidInput("use a project path without parent traversal or drive-relative paths")
-    root = root.absolute()
+    root = _absolute(root)
     try:
-        for directory in (*reversed(root.parents), root):
-            if not stat.S_ISDIR(_check_link(directory)):
-                raise InvalidInput("project path must be a directory")
+        _check_directory(root)
     except FileNotFoundError as exc:
         raise MissingProject("project directory does not exist") from exc
     return root / ".sagedev"
 
 
 def _write(path: Path, record: Record) -> None:
+    _write_text(path, json_text(asdict(record)))
+
+
+def json_text(data: object) -> str:
+    return json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+
+
+def _write_text(path: Path, content: str) -> None:
     with path.open("x", encoding="utf-8", newline="\n") as stream:
-        json.dump(asdict(record), stream, ensure_ascii=False, indent=2, allow_nan=False)
-        stream.write("\n")
+        stream.write(content)
 
 
 def create_workspace(root: Path, project: Project, context: Context) -> None:
@@ -68,27 +103,133 @@ def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
-def _read(path: Path, model: type[Project] | type[Context]) -> Project | Context:
+def _invalid_constant(value: str) -> None:
+    raise ValueError("invalid JSON constant")
+
+
+def _read_object(path: Path) -> dict:
     if not stat.S_ISREG(_check_link(path)):
         raise StorageError(f"expected a regular file for {path.name}")
+    data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_fields,
+                      parse_constant=_invalid_constant)
+    if not isinstance(data, dict):
+        raise ValueError("expected a JSON object")
+    return data
+
+
+def _read(path: Path, model: type[StoredRecord]) -> StoredRecord:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_fields)
-        if not isinstance(data, dict) or data.keys() != {f.name for f in fields(model)}:
+        data = _read_object(path)
+        if data.keys() != {f.name for f in fields(model)}:
             raise ValueError("unexpected record fields")
         return model(**data)
     except (TypeError, ValueError, RecursionError) as exc:
         raise StorageError(f"invalid or unsupported record in {path.name}") from exc
 
 
-def load_record(root: Path, model: type[Project] | type[Context]) -> Project | Context:
-    """Read one validated record without modifying missing or corrupt data."""
-    filename = {Project: "project.json", Context: "context.json"}[model]
-    try:
-        directory = _workspace(root)
+def _record_directory(root: Path, *, decisions: bool = False) -> Path:
+    directory = _workspace(root)
+    if not stat.S_ISDIR(_check_link(directory)):
+        raise StorageError("expected a .sagedev directory")
+    if decisions:
+        directory /= "decisions"
         if not stat.S_ISDIR(_check_link(directory)):
-            raise StorageError("expected a .sagedev directory")
+            raise StorageError("expected a decisions directory")
+    return directory
+
+
+def load_record(root: Path, model: type[StoredRecord]) -> StoredRecord:
+    """Read one validated record without modifying missing or corrupt data."""
+    filename = _RECORD_NAMES[model]
+    try:
+        directory = _record_directory(root)
         return _read(directory / filename, model)
     except FileNotFoundError as exc:
         raise MissingProject(f"missing .sagedev/{filename}") from exc
     except OSError as exc:
         raise StorageError(f"could not read {filename}") from exc
+
+
+def read_input(path: Path) -> dict:
+    path = _absolute(path)
+    try:
+        _check_directory(path.parent)
+        return _read_object(path)
+    except (ValueError, RecursionError, FileNotFoundError) as exc:
+        raise InvalidInput("provide an existing UTF-8 JSON object without duplicate keys") from exc
+    except OSError as exc:
+        raise StorageError("could not read input file") from exc
+
+
+def _publish(path: Path, content: str, *, replace: bool = False) -> None:
+    try:
+        with TemporaryDirectory(dir=path.parent, prefix=".sagedev-init-") as tmp:
+            staged = Path(tmp) / "record"
+            _write_text(staged, content)
+            if replace:
+                if not stat.S_ISREG(_check_link(path)):
+                    raise StorageError("expected a regular record file")
+                staged.replace(path)
+            else:
+                # Publishing a hard link never replaces an existing destination.
+                os.link(staged, path)
+    except FileExistsError as exc:
+        raise Conflict("destination already exists, nothing overwritten") from exc
+    except (OSError, UnicodeError) as exc:
+        raise StorageError("could not write local file") from exc
+
+
+def replace_record(root: Path, record: Project | Context) -> None:
+    _publish(_write_directory(root, decisions=False) / _RECORD_NAMES[type(record)],
+             json_text(asdict(record)), replace=True)
+
+
+def store_decision(root: Path, decision: Decision) -> None:
+    _publish(_write_directory(root, decisions=True) / f"{decision.id}.json",
+             json_text(asdict(decision)))
+
+
+def _write_directory(root: Path, *, decisions: bool) -> Path:
+    try:
+        return _record_directory(root, decisions=decisions)
+    except FileNotFoundError as exc:
+        raise MissingProject("missing workspace directory") from exc
+    except OSError as exc:
+        raise StorageError("could not access workspace directory") from exc
+
+
+def load_decisions(root: Path) -> list[Decision]:
+    try:
+        directory = _record_directory(root, decisions=True)
+        decisions = []
+        for path in sorted(directory.iterdir()):
+            if path.suffix.casefold() != ".json":
+                continue
+            decision = _read(path, Decision)
+            if path.name != f"{decision.id}.json":
+                raise StorageError("decision ID does not match its filename")
+            decisions.append(decision)
+        return decisions
+    except FileNotFoundError as exc:
+        raise MissingProject("missing decision directory or record") from exc
+    except OSError as exc:
+        raise StorageError("could not read decisions") from exc
+
+
+def write_export(path: Path, content: str) -> None:
+    path = _absolute(path)
+    if any(part.casefold() == ".sagedev" for part in path.parts):
+        raise InvalidInput("export outside .sagedev")
+    try:
+        _check_directory(path.parent)
+        if any(part.casefold() == ".sagedev" for part in path.parent.resolve().parts):
+            raise InvalidInput("export outside .sagedev")
+        try:
+            _check_link(path)
+        except FileNotFoundError:
+            pass
+        else:
+            raise Conflict("destination already exists, nothing overwritten")
+        _publish(path, content)
+    except OSError as exc:
+        raise StorageError("could not write export") from exc
