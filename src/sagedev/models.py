@@ -1,8 +1,10 @@
 """Schema 1 records shared by the application and local storage."""
 
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from uuid import UUID
+from typing import Literal, TypedDict
 
 
 def validate_text(value: str) -> None:
@@ -87,3 +89,138 @@ def validate_decision_id(value: str) -> None:
 def validate_utc(value: str) -> None:
     if not isinstance(value, str) or datetime.fromisoformat(value).utcoffset() != timedelta(0):
         raise ValueError("expected a UTC timestamp")
+
+
+TASK_STATUSES = (
+    "pending", "ready", "in progress", "blocked", "implemented",
+    "under review", "approved", "rejected", "deferred",
+)
+
+
+def validate_task_id(value: str) -> None:
+    if (not isinstance(value, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", value)
+            or re.fullmatch(r"con|prn|aux|nul|(?:com|lpt)[0-9]", value)):
+        raise ValueError("expected a safe lowercase ID (letters, digits, hyphens, underscores)")
+
+
+class Criterion(TypedDict):
+    id: str
+    description: str
+    required: bool
+
+
+class ManualEvidence(TypedDict):
+    criterion_id: str
+    outcome: str
+    note: str
+    revision: int
+    recorded_at: str
+    type: Literal["manual"]
+
+
+class ReviewDecision(TypedDict):
+    reviewer: str
+    time: str
+    revision: int
+    decision: Literal["approved", "rejected"]
+    rationale: str
+
+
+def _keys(value: dict, names: set[str]) -> None:
+    if not isinstance(value, dict) or value.keys() != names:
+        raise ValueError("invalid nested task fields")
+
+
+def _items(value: list) -> list:
+    if not isinstance(value, list):
+        raise ValueError("expected a list")
+    return value
+
+
+def _revision(value: int, current: int) -> None:
+    if type(value) is not int or not 1 <= value <= current:
+        raise ValueError("invalid revision")
+
+
+@dataclass(frozen=True, kw_only=True)
+class Task(Record):
+    id: str
+    title: str
+    objective: str
+    updated_at: str
+    scope: list[str] = field(default_factory=list)
+    out_of_scope: list[str] = field(default_factory=list)
+    dependencies: list[str] = field(default_factory=list)
+    status: str = "pending"
+    criteria: list[Criterion] = field(default_factory=list)
+    revision: int = 1
+    evidence: list[ManualEvidence] = field(default_factory=list)
+    approval: ReviewDecision | None = None
+    review_history: list[ReviewDecision] = field(default_factory=list)
+    blockers: list[str] = field(default_factory=list)
+    next_step: str = ""
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        validate_task_id(self.id)
+        validate_text(self.title)
+        validate_text(self.objective)
+        validate_utc(self.updated_at)
+        _revision(self.revision, self.revision)
+        if self.status not in TASK_STATUSES:
+            raise ValueError("invalid task status")
+        if self.next_step != "":
+            validate_text(self.next_step)
+        for values in (self.scope, self.out_of_scope, self.blockers):
+            for item in _items(values):
+                validate_text(item)
+
+        for dependency in _items(self.dependencies):
+            validate_task_id(dependency)
+        if self.id in self.dependencies or len(set(self.dependencies)) != len(self.dependencies):
+            raise ValueError("dependencies cannot contain the task itself or duplicates")
+
+        criterion_ids = set()
+        for criterion in _items(self.criteria):
+            _keys(criterion, {"id", "description", "required"})
+            validate_task_id(criterion["id"])
+            validate_text(criterion["description"])
+            if type(criterion["required"]) is not bool or criterion["id"] in criterion_ids:
+                raise ValueError("invalid required flag or duplicate criterion ID")
+            criterion_ids.add(criterion["id"])
+
+        for entry in _items(self.evidence):
+            _keys(entry, {"criterion_id", "outcome", "note", "revision", "recorded_at", "type"})
+            validate_task_id(entry["criterion_id"])
+            validate_text(entry["note"])
+            validate_utc(entry["recorded_at"])
+            _revision(entry["revision"], self.revision)
+            if entry["type"] != "manual" or entry["outcome"] not in ("passed", "failed"):
+                raise ValueError("invalid manual evidence")
+            if entry["revision"] == self.revision and entry["criterion_id"] not in criterion_ids:
+                raise ValueError("unknown criterion ID")
+
+        for review in _items(self.review_history):
+            _keys(review, {"reviewer", "time", "revision", "decision", "rationale"})
+            validate_text(review["reviewer"])
+            validate_utc(review["time"])
+            _revision(review["revision"], self.revision)
+            if review["decision"] == "rejected":
+                validate_text(review["rationale"])
+            elif review["decision"] != "approved" or review["rationale"] != "":
+                raise ValueError("invalid review decision")
+        if self.status in ("approved", "rejected"):
+            if (not self.review_history or self.approval != self.review_history[-1]
+                    or self.approval["decision"] != self.status
+                    or self.approval["revision"] != self.revision):
+                raise ValueError("missing or inconsistent review decision")
+        elif self.approval is not None:
+            raise ValueError("unexpected active review decision")
+        if self.status == "approved" and self.unmet_criteria():
+            raise ValueError("approved task lacks current passing evidence")
+
+    def unmet_criteria(self) -> list[str]:
+        """Required criteria without a current passing declaration."""
+        latest = {item["criterion_id"]: item["outcome"] for item in self.evidence
+                  if item["revision"] == self.revision}
+        return [c["id"] for c in self.criteria if c["required"] and latest.get(c["id"]) != "passed"]

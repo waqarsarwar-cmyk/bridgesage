@@ -9,9 +9,9 @@ from tempfile import TemporaryDirectory
 from typing import TypeVar
 
 from .errors import Conflict, InvalidInput, MissingProject, StorageError
-from .models import Context, Decision, Project, Record
+from .models import Context, Decision, Project, Record, Task, validate_task_id
 
-StoredRecord = TypeVar("StoredRecord", Project, Context, Decision)
+StoredRecord = TypeVar("StoredRecord", Project, Context, Decision, Task)
 _RECORD_NAMES = {Project: "project.json", Context: "context.json"}
 
 
@@ -127,14 +127,14 @@ def _read(path: Path, model: type[StoredRecord]) -> StoredRecord:
         raise StorageError(f"invalid or unsupported record in {path.name}") from exc
 
 
-def _record_directory(root: Path, *, decisions: bool = False) -> Path:
+def _record_directory(root: Path, *, collection: str = "") -> Path:
     directory = _workspace(root)
     if not stat.S_ISDIR(_check_link(directory)):
         raise StorageError("expected a .sagedev directory")
-    if decisions:
-        directory /= "decisions"
+    if collection:
+        directory /= collection
         if not stat.S_ISDIR(_check_link(directory)):
-            raise StorageError("expected a decisions directory")
+            raise StorageError(f"expected a {collection} directory")
     return directory
 
 
@@ -180,18 +180,18 @@ def _publish(path: Path, content: str, *, replace: bool = False) -> None:
 
 
 def replace_record(root: Path, record: Project | Context) -> None:
-    _publish(_write_directory(root, decisions=False) / _RECORD_NAMES[type(record)],
+    _publish(_write_directory(root) / _RECORD_NAMES[type(record)],
              json_text(asdict(record)), replace=True)
 
 
 def store_decision(root: Path, decision: Decision) -> None:
-    _publish(_write_directory(root, decisions=True) / f"{decision.id}.json",
+    _publish(_write_directory(root, collection="decisions") / f"{decision.id}.json",
              json_text(asdict(decision)))
 
 
-def _write_directory(root: Path, *, decisions: bool) -> Path:
+def _write_directory(root: Path, *, collection: str = "") -> Path:
     try:
-        return _record_directory(root, decisions=decisions)
+        return _record_directory(root, collection=collection)
     except FileNotFoundError as exc:
         raise MissingProject("missing workspace directory") from exc
     except OSError as exc:
@@ -199,21 +199,37 @@ def _write_directory(root: Path, *, decisions: bool) -> Path:
 
 
 def load_decisions(root: Path) -> list[Decision]:
+    return _load_collection(root, "decisions", Decision)
+
+
+def load_tasks(root: Path) -> list[Task]:
+    return _load_collection(root, "tasks", Task)
+
+
+def store_task(root: Path, task: Task, *, replace: bool = False) -> None:
+    validate_task_id(task.id)
+    directory = _write_directory(root, collection="tasks")
+    _publish(directory / f"{task.id}.json", json_text(asdict(task)), replace=replace)
+
+
+def _load_collection(
+    root: Path, collection: str, model: type[StoredRecord]
+) -> list[StoredRecord]:
     try:
-        directory = _record_directory(root, decisions=True)
-        decisions = []
+        directory = _record_directory(root, collection=collection)
+        records = []
         for path in sorted(directory.iterdir()):
             if path.suffix.casefold() != ".json":
                 continue
-            decision = _read(path, Decision)
-            if path.name != f"{decision.id}.json":
-                raise StorageError("decision ID does not match its filename")
-            decisions.append(decision)
-        return decisions
+            record = _read(path, model)
+            if path.name != f"{record.id}.json":
+                raise StorageError(f"record ID does not match filename in {collection}")
+            records.append(record)
+        return records
     except FileNotFoundError as exc:
-        raise MissingProject("missing decision directory or record") from exc
+        raise MissingProject(f"missing {collection} directory or record") from exc
     except OSError as exc:
-        raise StorageError("could not read decisions") from exc
+        raise StorageError(f"could not read {collection}") from exc
 
 
 def write_export(path: Path, content: str) -> None:

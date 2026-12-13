@@ -94,3 +94,81 @@ outside `.sagedev` with an existing parent. Relative file arguments are
 resolved from the current working directory. New exports and decisions use
 atomic creation on a local filesystem that supports hard links. Review exports
 before sharing.
+
+
+## Manage tasks
+
+```sh
+sagedev --project demo task create --file task.json
+sagedev --project demo task list --status pending
+sagedev --project demo task show example
+sagedev --project demo task update example --file patch.json
+sagedev --project demo task approve example --by "Reviewer"
+sagedev --project demo task reject example --by "Reviewer" --reason "Rework required"
+sagedev --project demo status
+```
+
+A create file is a UTF-8 JSON object. New tasks start pending at revision 1.
+
+```json
+{
+  "schema_version": 1,
+  "id": "example",
+  "title": "Check the output",
+  "objective": "Confirm the expected output",
+  "scope": ["Check the local output"],
+  "out_of_scope": ["Remote checks"],
+  "dependencies": [],
+  "criteria": [{"id": "output", "description": "Output matches", "required": true}],
+  "blockers": [],
+  "next_step": "Compare the output"
+}
+```
+
+Create requires `schema_version`, `id`, `title` and `objective`. Other shown
+fields are optional, with empty defaults. IDs use lowercase ASCII letters,
+digits, hyphens and underscores and start with a letter or digit. Use unique
+criterion IDs within each task and retain them when editing the same criteria.
+Dependencies name existing tasks. They must be acyclic and approved before work
+starts. Task commands return JSON. The list is sorted by ID. Project status shows
+task counts, next steps and blockers.
+
+An update file must include `schema_version: 1` and the fields you want to
+change. For example, use `{"schema_version":1,"status":"ready"}`. Omitted fields
+are preserved and supplied lists replace their earlier values. Changes to title,
+objective, scope, out-of-scope items, dependencies or criteria increment the
+revision. Changes to next step, blockers or status leave the revision unchanged.
+Approved tasks are immutable. Use a follow-up task for changes.
+
+| From | Allowed destinations |
+|---|---|
+| pending | ready, deferred |
+| ready | in progress, blocked, deferred |
+| in progress | implemented, blocked, deferred |
+| blocked | ready, in progress, deferred |
+| implemented | under review, in progress |
+| under review | approved or rejected through explicit review, in progress |
+| rejected | in progress, deferred |
+| deferred | pending, ready |
+
+To append manually declared evidence through `task update`, submit a file
+like this separately from substantive fields.
+
+```json
+{
+  "schema_version": 1,
+  "evidence": [
+    {"criterion_id": "output", "revision": 1, "outcome": "passed", "note": "Compared output by hand"}
+  ]
+}
+```
+
+Each entry must target the current revision and use `passed` or `failed`.
+Older evidence remains visible as history and cannot satisfy approval. The
+latest current-revision entry for each required criterion must pass before
+approval. Review commands apply only to tasks under review. Rejection
+requires a reason and is kept in the review history during rework. The
+reviewer label and manual evidence are declarations. SageDev does not
+authenticate reviewer identity or independently verify manual claims.
+Creating a task requires a local filesystem that supports hard links for
+atomic creation.

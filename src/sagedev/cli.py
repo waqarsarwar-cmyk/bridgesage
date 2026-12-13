@@ -2,12 +2,34 @@
 
 import argparse
 import sys
+from dataclasses import asdict
 from importlib.metadata import version
 from pathlib import Path
 
-from . import context, storage
+from . import context, storage, tasks
 from .application import initialize
 from .errors import InvalidInput, SageDevError
+from .models import TASK_STATUSES
+
+
+def _task_arguments(commands: argparse._SubParsersAction) -> None:
+    task = commands.add_parser("task", help="manage local tasks")
+    actions = task.add_subparsers(dest="action", required=True)
+    create = actions.add_parser("create", allow_abbrev=False)
+    create.add_argument("--file", type=Path, required=True)
+    listing = actions.add_parser("list", allow_abbrev=False)
+    listing.add_argument("--status", choices=TASK_STATUSES)
+    show = actions.add_parser("show", allow_abbrev=False)
+    show.add_argument("id")
+    update = actions.add_parser("update", allow_abbrev=False)
+    update.add_argument("id")
+    update.add_argument("--file", type=Path, required=True)
+    for action in ("approve", "reject"):
+        review = actions.add_parser(action, allow_abbrev=False)
+        review.add_argument("id")
+        review.add_argument("--by", required=True)
+        if action == "reject":
+            review.add_argument("--reason", required=True)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -33,6 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     decision_actions = decision.add_subparsers(required=True)
     add = decision_actions.add_parser("add", allow_abbrev=False)
     add.add_argument("--file", required=True, type=Path)
+    _task_arguments(commands)
     args = parser.parse_args(argv)
     try:
         if not args.project.strip() or "\x00" in args.project:
@@ -52,7 +75,23 @@ def _run(root: Path, args: argparse.Namespace) -> None:
         initialize(root, args.name)
         print("Initialized .sagedev")
     elif args.command == "status":
-        _write_stdout(context.format_status(*context.get_status(root)))
+        project_status = context.format_status(*context.get_status(root))
+        records = tasks.list_tasks(root)
+        approved = {task.id for task in records if task.status == "approved"}
+        counts = [f"{s}: {sum(t.status == s for t in records)}" for s in TASK_STATUSES]
+        lines = [f"Task count: {len(records)}", *counts]
+        for task in records:
+            if task.status == "approved":
+                continue
+            if task.next_step:
+                lines.append(f"{task.id} next step: {task.next_step}")
+            waiting = [dep for dep in task.dependencies if dep not in approved]
+            if waiting:
+                lines.append(f"{task.id} awaiting dependency approval: " + ", ".join(waiting))
+            lines.extend(f"{task.id} blocker: {blocker}" for blocker in task.blockers)
+        _write_stdout(project_status + "\n".join(lines) + "\n")
+    elif args.command == "task":
+        _run_task(root, args)
     elif args.action == "update":
         context.update_context(root, storage.read_input(args.file))
         print("Updated context")
@@ -66,6 +105,22 @@ def _run(root: Path, args: argparse.Namespace) -> None:
             _write_stdout(content)
         else:
             storage.write_export(args.output, content)
+
+
+def _run_task(root: Path, args: argparse.Namespace) -> None:
+    if args.action == "list":
+        records = tasks.list_tasks(root, args.status)
+        _write_stdout(storage.json_text([asdict(record) for record in records]))
+        return
+    if args.action == "show":
+        record = tasks.get_task(root, args.id)
+    elif args.action == "create":
+        record = tasks.create_task(root, storage.read_input(args.file))
+    elif args.action == "update":
+        record = tasks.update_task(root, args.id, storage.read_input(args.file))
+    else:
+        record = tasks.review_task(root, args.id, reviewer=args.by, reason=getattr(args, "reason", None))
+    _write_stdout(storage.json_text(asdict(record)))
 
 
 def _write_stdout(content: str) -> None:
