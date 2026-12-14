@@ -10,9 +10,9 @@ from typing import TypeVar
 
 from .errors import Conflict, InvalidInput, MissingProject, StorageError
 from .models import Context, Decision, Project, Record, Task, validate_task_id
-
 from .storage_paths import _check_link
 
+RECORD_LIMIT = 8 * 1024 * 1024
 StoredRecord = TypeVar("StoredRecord", Project, Context, Decision, Task)
 _RECORD_NAMES = {Project: "project.json", Context: "context.json"}
 
@@ -22,7 +22,7 @@ def _absolute(path: Path) -> Path:
     if (".." in parts or (path.anchor and not path.is_absolute())
             or any("\x00" in part for part in parts)
             or (os.name == "nt" and (
-                path.drive.startswith(("\\\\?\\", "\\\\.\\"))
+                path.drive.startswith("\\\\")
                 or _windows_reserved(path) or any(
                     ":" in part or part.endswith((" ", ".")) for part in parts
                 )
@@ -54,7 +54,14 @@ def _workspace(root: Path) -> Path:
 
 
 def _write(path: Path, record: Record) -> None:
-    _write_text(path, json_text(asdict(record)))
+    _write_text(path, _record_text(record))
+
+
+def _record_text(record: Record) -> str:
+    content = json_text(asdict(record))
+    if len(content.encode("utf-8")) > RECORD_LIMIT:
+        raise StorageError("record exceeds the 8 MiB limit")
+    return content
 
 
 def json_text(data: object) -> str:
@@ -103,7 +110,11 @@ def _invalid_constant(value: str) -> None:
 def _read_object(path: Path) -> dict:
     if not stat.S_ISREG(_check_link(path)):
         raise StorageError(f"expected a regular file for {path.name}")
-    data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_fields,
+    with path.open("rb") as stream:
+        raw = stream.read(RECORD_LIMIT + 1)
+    if len(raw) > RECORD_LIMIT:
+        raise ValueError("JSON object exceeds the 8 MiB limit")
+    data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_fields,
                       parse_constant=_invalid_constant)
     if not isinstance(data, dict):
         raise ValueError("expected a JSON object")
@@ -149,7 +160,7 @@ def read_input(path: Path) -> dict:
         _check_directory(path.parent)
         return _read_object(path)
     except (ValueError, RecursionError, FileNotFoundError) as exc:
-        raise InvalidInput("provide an existing UTF-8 JSON object without duplicate keys") from exc
+        raise InvalidInput("provide a UTF-8 JSON object up to 8 MiB without duplicate keys") from exc
     except OSError as exc:
         raise StorageError("could not read input file") from exc
 
@@ -174,12 +185,12 @@ def _publish(path: Path, content: str, *, replace: bool = False) -> None:
 
 def replace_record(root: Path, record: Project | Context) -> None:
     _publish(_write_directory(root) / _RECORD_NAMES[type(record)],
-             json_text(asdict(record)), replace=True)
+             _record_text(record), replace=True)
 
 
 def store_decision(root: Path, decision: Decision) -> None:
     _publish(_write_directory(root, collection="decisions") / f"{decision.id}.json",
-             json_text(asdict(decision)))
+             _record_text(decision))
 
 
 def _write_directory(root: Path, *, collection: str = "") -> Path:
@@ -202,7 +213,7 @@ def load_tasks(root: Path) -> list[Task]:
 def store_task(root: Path, task: Task, *, replace: bool = False) -> None:
     validate_task_id(task.id)
     directory = _write_directory(root, collection="tasks")
-    _publish(directory / f"{task.id}.json", json_text(asdict(task)), replace=replace)
+    _publish(directory / f"{task.id}.json", _record_text(task), replace=replace)
 
 
 def _load_collection(

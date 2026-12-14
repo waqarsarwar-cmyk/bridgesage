@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -38,7 +39,7 @@ def test_end_to_end_reports(tmp_path):
                "print('PRIVATE_COMMAND_OUTPUT'); "
                "with_unused = Path('runs.txt').open('a'); with_unused.write('run\\n'); "
                "with_unused.close(); sys.exit(0 if Path('marker').exists() else 1)")
-    check = {"id": "run", "type": "command", "cwd": ".", "argv": [sys.executable, "-I", "-c", command]}
+    check = {"id": "run", "type": "command", "cwd": ".", "argv": [str(Path(sys.executable).resolve()), "-I", "-c", command]}
     submit("task", "create", id="work", title="Prepare", objective="Record work",
            criteria=[{"id": "test", "description": "Run fixture", "required": True, "checks": [check]}])
     submit("task", "create", id="follow", title="Follow", objective="Dependent work",

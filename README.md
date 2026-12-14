@@ -321,3 +321,13 @@ Inspect any configured commands with `task show` before explicitly authorizing
 trusted verification commands. Record an approval separately once the required
 criteria pass, then generate a handoff and progress or verification report.
 A report cannot authorize a command or grant approval.
+
+
+### Local storage limits
+
+Each JSON input and saved record is limited to 8 MiB of UTF-8 data. A write
+that would exceed the limit fails before replacing the existing record.
+The verifier's separate configuration read limit is 1 MiB. Windows paths
+must use local drives. Use a trusted project directory and a single writer.
+Path checks cannot protect against concurrent hostile filesystem changes.
+Review local history and generated content before sharing.

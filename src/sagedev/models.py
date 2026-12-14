@@ -89,7 +89,8 @@ def validate_decision_id(value: str) -> None:
 
 
 def validate_utc(value: str) -> None:
-    if not isinstance(value, str) or datetime.fromisoformat(value).utcoffset() != timedelta(0):
+    validate_text(value)
+    if datetime.fromisoformat(value).utcoffset() != timedelta(0):
         raise ValueError("expected a UTC timestamp")
 
 
@@ -228,6 +229,19 @@ class Task(Record):
                         validate_text(entry[key])
                 if entry["exit_code"] is not None and type(entry["exit_code"]) is not int:
                     raise ValueError("invalid exit code")
+                if entry["commit"] is not None and not re.fullmatch(
+                    r"[0-9a-f]{40}(?:[0-9a-f]{24})?", entry["commit"]
+                ):
+                    raise ValueError("invalid Git commit")
+                if entry["check_type"] not in ("file", "config", "command"):
+                    raise ValueError("invalid check type")
+                if entry["check_type"] != "command" and entry["exit_code"] is not None:
+                    raise ValueError("unexpected exit code")
+                if entry["outcome"] == "passed":
+                    if entry["signature"] is None:
+                        raise ValueError("missing input signature")
+                    if entry["check_type"] == "command" and entry["exit_code"] != 0:
+                        raise ValueError("passing command requires exit zero")
                 for stream in ("stdout", "stderr"):
                     size = entry[stream + "_bytes"]
                     if (type(size) is not int or not 0 <= size <= 16384
@@ -244,7 +258,7 @@ class Task(Record):
             if entry["revision"] == self.revision and entry["criterion_id"] not in criterion_ids:
                 raise ValueError("unknown criterion ID")
 
-        for review in _items(self.review_history):
+        for index, review in enumerate(_items(self.review_history)):
             _keys(review, {"reviewer", "time", "revision", "decision", "rationale"})
             validate_text(review["reviewer"])
             validate_utc(review["time"])
@@ -253,6 +267,8 @@ class Task(Record):
                 validate_text(review["rationale"])
             elif review["decision"] != "approved" or review["rationale"] != "":
                 raise ValueError("invalid review decision")
+            elif self.status != "approved" or index != len(self.review_history) - 1:
+                raise ValueError("approval must be the terminal review")
         if self.status in ("approved", "rejected"):
             if (not self.review_history or self.approval != self.review_history[-1]
                     or self.approval["decision"] != self.status

@@ -1,5 +1,6 @@
 import json
 import sys
+from pathlib import Path
 
 from test_cli import run
 
@@ -16,7 +17,7 @@ def test_command_authorization_workflow(tmp_path):
     checks = [
         {"id": "file", "type": "file", "path": "input.txt"},
         {"id": "run", "type": "command", "cwd": ".",
-         "argv": [sys.executable, "-c", script, "two words", "a&b", "$x"]},
+         "argv": [str(Path(sys.executable).resolve()), "-c", script, "two words", "a&b", "$x"]},
     ]
 
     def submit(action, *args, **fields):

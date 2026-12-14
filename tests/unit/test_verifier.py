@@ -12,7 +12,7 @@ from sagedev.errors import Conflict, InvalidInput, StorageError
 
 
 def command(code="pass", **fields):
-    return {"id": "run", "type": "command", "argv": [sys.executable, "-c", code],
+    return {"id": "run", "type": "command", "argv": [str(Path(sys.executable).resolve()), "-c", code],
             "cwd": ".", **fields}
 
 
