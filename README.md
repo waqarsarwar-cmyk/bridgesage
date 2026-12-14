@@ -278,6 +278,14 @@ The public maintainer is Waqar Sarwar. See [LICENSE](LICENSE).
 hazards and contributor conduct. The workflow at
 [.github/workflows/qa.yml](.github/workflows/qa.yml) builds and tests on
 Windows, Linux, and macOS for Python 3.11 and 3.14. It is configuration only
-until it has been executed. It upgrades pip to 26.2 or newer before building,
-because local pip 26.1.1 is affected by published installer advisories. Pip is
-not a BridgeSage runtime dependency.
+until it has been executed. The 3.14 jobs request 3.14.11, which includes the
+certificate denylist from CVE-2026-115557. The patched 3.11 release is
+3.11.18. The GitHub Actions Python manifest currently publishes that release
+for Linux only, so the Windows and macOS 3.11 jobs are not pinned to it.
+Those jobs keep the certificate risk of an unpatched interpreter. They are
+compatibility checks only and must not produce trusted release artifacts.
+Before building, the workflow installs hash-pinned pip 26.2.2 and then
+upgrades pip to 26.2.2 or newer. The verified project environment uses pip
+26.3.1. Earlier 26.x releases are affected by published installer advisories,
+including the certificate-bundle issue fixed in 26.2.2. Pip is not a
+BridgeSage runtime dependency.
