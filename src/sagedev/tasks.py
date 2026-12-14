@@ -1,11 +1,12 @@
 """Task retrieval, lifecycle, manual evidence and explicit review."""
 
+import json
 from dataclasses import replace
 from datetime import UTC, datetime
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 
-from . import storage
+from . import checks, storage
 from .errors import Conflict, InvalidInput, MissingProject, StorageError
 from .models import (
     TASK_STATUSES, ManualEvidence, Project, ReviewDecision, Task, validate_task_id, validate_text,
@@ -56,6 +57,24 @@ def _require_approved_dependencies(task: Task, records: dict[str, Task]) -> None
         raise Conflict("dependencies awaiting approval: " + ", ".join(waiting))
 
 
+def mark_stale(root: Path, task: Task) -> None:
+    """Conservatively invalidate observed changes in a mutable task snapshot."""
+    if task.status == "approved":
+        return
+    commit = checks.git_commit(root) if any(e["type"] == "automated" for e in task.evidence) else None
+    for criterion in task.criteria:
+        for check in criterion.get("checks", []):
+            entry = task.latest(criterion["id"], check["id"])
+            if not entry or entry["outcome"] != "passed":
+                continue
+            try:
+                changed = checks.signature(root, check) != entry["signature"]
+            except (OSError, ValueError, StorageError):
+                changed = True
+            if changed or commit != entry["commit"]:
+                entry["stale"] = True
+
+
 def _records(root: Path) -> dict[str, Task]:
     storage.load_record(root, Project)
     records = {task.id: task for task in storage.load_tasks(root)}
@@ -80,14 +99,20 @@ def _find(records: dict[str, Task], task_id: str) -> Task:
         raise MissingProject(f"task {task_id} does not exist") from exc
 
 
-def get_task(root: Path, task_id: str) -> Task:
-    return _find(_records(root), task_id)
+def get_task(root: Path, task_id: str, *, refresh: bool = True) -> Task:
+    task = _find(_records(root), task_id)
+    if refresh:
+        mark_stale(root, task)
+    return task
 
 
 def list_tasks(root: Path, status: str | None = None) -> list[Task]:
     if status is not None and status not in TASK_STATUSES:
         raise InvalidInput("unknown task status")
-    return [task for task in _records(root).values() if status is None or task.status == status]
+    selected = [task for task in _records(root).values() if status is None or task.status == status]
+    for task in selected:
+        mark_stale(root, task)
+    return selected
 
 
 def create_task(root: Path, data: dict) -> Task:
@@ -141,10 +166,12 @@ def update_task(root: Path, task_id: str, data: dict) -> Task:
     task = _find(records, task_id)
     if task.status == "approved":
         raise Conflict("approved tasks are immutable. Create a follow-up task")
+    mark_stale(root, task)
     status = values.pop("status", task.status)
     if status != task.status:
         validate_transition(task.status, status)
-    substantive = any(key in _SUBSTANTIVE and value != getattr(task, key)
+    substantive = any(key in _SUBSTANTIVE and json.dumps(value, sort_keys=True)
+                      != json.dumps(getattr(task, key), sort_keys=True)
                       for key, value in values.items())
     if "evidence" in values and _SUBSTANTIVE.intersection(values):
         raise InvalidInput("submit evidence separately from substantive fields")
@@ -182,6 +209,7 @@ def review_task(root: Path, task_id: str, *, reviewer: str, reason: str | None =
     task = _find(records, task_id)
     outcome = "approved" if reason is None else "rejected"
     validate_transition(task.status, outcome, review=True)
+    mark_stale(root, task)
     if outcome == "approved":
         unmet = task.unmet_criteria()
         if unmet:

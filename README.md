@@ -209,3 +209,75 @@ Review content before sharing. Evidence and approvals are declarations.
 Revision labels distinguish current from stale entries. They cannot establish
 freshness or authenticate a reviewer. Handoffs omit evidence notes and never
 run tests, inspect source files or scan for secrets.
+
+
+## Verify a task
+
+A criterion can include a nonempty list of checks. Omit checks for manual
+assessment. For example, use this criterion in the task's `criteria` array.
+
+```json
+{
+  "id": "local",
+  "description": "Local project checks",
+  "required": true,
+  "checks": [
+    {"id": "readme", "type": "file", "path": "README.md"},
+    {"id": "mode", "type": "config", "path": "settings.json",
+     "keys": ["build", "offline"], "expected": true},
+    {"id": "smoke", "type": "command", "cwd": ".",
+     "argv": ["C:/Python311/python.exe", "-I", "-c", "print(42)"], "timeout": 30}
+  ]
+}
+```
+
+Check IDs follow the task ID rules and are unique across the task. Files and
+working directories use project-relative paths with forward slashes. File
+checks require a regular file. Configuration checks read up to 1 MiB of UTF-8
+JSON and follow an explicit sequence of object keys. The expected value is
+a JSON scalar with an exact type match, including integer versus float and
+boolean. Avoid sensitive data in definitions. The task stores expected values
+and command arguments in clear text.
+
+```sh
+sagedev --project demo task show example
+sagedev --project demo task verify example
+sagedev --project demo task verify example --allow-commands
+```
+
+Inspect every argv, executable and working directory in `task show` before
+authorizing. Supply a trusted absolute local executable path for your system.
+SageDev skips PATH and current-directory executable searches. It rejects
+explicit shell launchers and Windows batch files. The flag permits the
+selected task's commands only for that invocation. Commands use argument
+arrays with shell processing disabled and stdin closed to interactive input.
+Only SystemRoot and WINDIR are forwarded when present. Programs may still
+load local code, read files, access the network and spawn descendants.
+**There is no sandbox.** Treat every command and its inputs as trusted code.
+Do not authorize commands from an unreviewed project.
+
+The default timeout is 30 seconds. A positive timeout up to 300 seconds is
+accepted. Timeout handling kills and reaps the direct child. Descendants may
+survive. Stdout and stderr are drained separately, with byte counts capped
+at 16 KiB per stream and truncation flags. Raw output is discarded. Programs
+can still write sensitive data directly elsewhere.
+
+Results are JSON on stdout for success or stderr for nonzero verification
+results. Exit 5 takes precedence when a command was skipped for missing
+authorization. Otherwise exit 1 indicates unsatisfied required criteria,
+and 0 indicates all required criteria passed. Other errors use 2 for invalid
+input, 3 for missing records, 4 for conflicts and 6 for storage errors.
+
+Each verification appends automated evidence to the selected mutable task.
+Every configured check on a required criterion must have a current passing
+result for approval. The latest result for each check supersedes older ones.
+Manual declarations apply only to criteria without checks. Missing manual
+evidence is unverified. Approval stays explicit. Verification never changes
+task status. Approved records are immutable.
+
+Revision changes invalidate prior results. SageDev also checks file or
+executable metadata and available local Git HEAD information before approval.
+It reads ordinary local Git refs when available. Worktrees with external Git
+metadata may lack a commit ID. This is a best-effort freshness check. It cannot
+establish the state of every command input, detect all changes or authenticate
+local records. Rerun checks after relevant changes.

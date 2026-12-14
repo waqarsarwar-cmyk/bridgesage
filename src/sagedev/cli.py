@@ -6,7 +6,7 @@ from dataclasses import asdict
 from importlib.metadata import version
 from pathlib import Path
 
-from . import context, handoff, storage, tasks
+from . import context, handoff, storage, tasks, verifier
 from .application import initialize
 from .errors import InvalidInput, SageDevError
 from .models import TASK_STATUSES
@@ -21,6 +21,10 @@ def _task_arguments(commands: argparse._SubParsersAction) -> None:
     listing.add_argument("--status", choices=TASK_STATUSES)
     show = actions.add_parser("show", allow_abbrev=False)
     show.add_argument("id")
+    verify = actions.add_parser("verify", allow_abbrev=False)
+    verify.add_argument("id")
+    verify.add_argument("--allow-commands", action="store_true",
+                        help="inspect task show first. Trust every command. No sandbox.")
     update = actions.add_parser("update", allow_abbrev=False)
     update.add_argument("id")
     update.add_argument("--file", type=Path, required=True)
@@ -65,7 +69,15 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if not args.project.strip() or "\x00" in args.project:
             raise InvalidInput("provide a valid project directory")
-        _run(Path(args.project), args)
+        root = Path(args.project)
+        if args.command == "task" and args.action == "verify":
+            code, results = verifier.verify_task(root, args.id, allow_commands=args.allow_commands)
+            if code:
+                print(storage.json_text(results), file=sys.stderr, end="")
+            else:
+                _write_stdout(storage.json_text(results))
+            return code
+        _run(root, args)
     except (OSError, UnicodeError):
         print("sagedev: could not write terminal output", file=sys.stderr)
         return 6

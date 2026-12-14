@@ -4,7 +4,9 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from uuid import UUID
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict
+
+from .checks import validate_check
 
 
 def validate_text(value: str) -> None:
@@ -107,6 +109,7 @@ class Criterion(TypedDict):
     id: str
     description: str
     required: bool
+    checks: NotRequired[list[dict]]
 
 
 class ManualEvidence(TypedDict):
@@ -154,7 +157,7 @@ class Task(Record):
     status: str = "pending"
     criteria: list[Criterion] = field(default_factory=list)
     revision: int = 1
-    evidence: list[ManualEvidence] = field(default_factory=list)
+    evidence: list[dict] = field(default_factory=list)
     approval: ReviewDecision | None = None
     review_history: list[ReviewDecision] = field(default_factory=list)
     blockers: list[str] = field(default_factory=list)
@@ -181,15 +184,56 @@ class Task(Record):
             raise ValueError("dependencies cannot contain the task itself or duplicates")
 
         criterion_ids = set()
+        checks = {}
         for criterion in _items(self.criteria):
-            _keys(criterion, {"id", "description", "required"})
+            names = {"id", "description", "required"}
+            if isinstance(criterion, dict) and "checks" in criterion:
+                names.add("checks")
+            _keys(criterion, names)
             validate_task_id(criterion["id"])
             validate_text(criterion["description"])
             if type(criterion["required"]) is not bool or criterion["id"] in criterion_ids:
                 raise ValueError("invalid required flag or duplicate criterion ID")
             criterion_ids.add(criterion["id"])
+            for check in _items(criterion.get("checks", [])):
+                validate_check(check)
+                validate_task_id(check["id"])
+                if check["id"] in checks:
+                    raise ValueError("duplicate check ID")
+                checks[check["id"]] = (criterion["id"], check["type"])
+            if "checks" in criterion and not criterion["checks"]:
+                raise ValueError("omit checks for a manual-only criterion")
 
         for entry in _items(self.evidence):
+            if isinstance(entry, dict) and entry.get("type") == "automated":
+                _keys(entry, {"type", "criterion_id", "check_id", "check_type", "revision",
+                              "recorded_at", "outcome", "expected", "observed", "exit_code",
+                              "stdout_bytes", "stderr_bytes", "stdout_truncated", "stderr_truncated",
+                              "commit", "signature", "stale"})
+                if type(entry["stale"]) is not bool:
+                    raise ValueError("invalid stale flag")
+                validate_task_id(entry["check_id"])
+                validate_task_id(entry["criterion_id"])
+                validate_utc(entry["recorded_at"])
+                _revision(entry["revision"], self.revision)
+                if entry["revision"] == self.revision and checks.get(entry["check_id"]) != (
+                        entry["criterion_id"], entry["check_type"]):
+                    raise ValueError("unknown evidence check")
+                if entry["outcome"] not in ("passed", "failed", "skipped", "unverified"):
+                    raise ValueError("invalid check outcome")
+                for key in ("expected", "observed", "check_type"):
+                    validate_text(entry[key])
+                for key in ("commit", "signature"):
+                    if entry[key] is not None:
+                        validate_text(entry[key])
+                if entry["exit_code"] is not None and type(entry["exit_code"]) is not int:
+                    raise ValueError("invalid exit code")
+                for stream in ("stdout", "stderr"):
+                    size = entry[stream + "_bytes"]
+                    if (type(size) is not int or not 0 <= size <= 16384
+                            or type(entry[stream + "_truncated"]) is not bool):
+                        raise ValueError("invalid output metadata")
+                continue
             _keys(entry, {"criterion_id", "outcome", "note", "revision", "recorded_at", "type"})
             validate_task_id(entry["criterion_id"])
             validate_text(entry["note"])
@@ -221,6 +265,17 @@ class Task(Record):
 
     def unmet_criteria(self) -> list[str]:
         """Required criteria without a current passing declaration."""
-        latest = {item["criterion_id"]: item["outcome"] for item in self.evidence
-                  if item["revision"] == self.revision}
-        return [c["id"] for c in self.criteria if c["required"] and latest.get(c["id"]) != "passed"]
+        return [c["id"] for c in self.criteria if c["required"] and not self.satisfied(c)]
+
+    def latest(self, criterion_id: str, check_id: str | None = None) -> dict | None:
+        return next((item for item in reversed(self.evidence)
+                     if item["revision"] == self.revision and item["criterion_id"] == criterion_id
+                     and item.get("check_id") == check_id), None)
+
+    def satisfied(self, criterion: Criterion) -> bool:
+        ids = [check["id"] for check in criterion.get("checks", [])] or [None]
+        for key in ids:
+            entry = self.latest(criterion["id"], key)
+            if not entry or entry["outcome"] != "passed" or entry.get("stale"):
+                return False
+        return True

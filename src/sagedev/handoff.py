@@ -59,11 +59,15 @@ def _task_lines(task: Task, approved: set[str], detailed: bool) -> list[str]:
     lines.extend(f"  - Blocker: {_text(item)}" for item in task.blockers)
     if waiting:
         lines.append("  - Awaiting dependency approval: " + ", ".join(f"`{dep}`" for dep in waiting))
-    current = [entry for entry in task.evidence if entry["revision"] == task.revision]
-    missing = {criterion["id"] for criterion in task.criteria} - {e["criterion_id"] for e in current}
+    current = [entry for entry in task.evidence
+               if entry["revision"] == task.revision and not entry.get("stale")]
+    missing = {c["id"] for c in task.criteria if any(
+        not (entry := task.latest(c["id"], key)) or entry.get("stale")
+        for key in ([check["id"] for check in c.get("checks", [])] or [None])
+    )}
     if not detailed:
         if task.criteria or task.evidence:
-            lines.append(f"  - Manual evidence entries: {len(current)} current, "
+            lines.append(f"  - Evidence entries: {len(current)} current revision, "
                          f"{len(task.evidence) - len(current)} stale. "
                          f"Criteria missing current evidence: {len(missing)}.")
         return lines
@@ -90,7 +94,12 @@ def _task_lines(task: Task, approved: set[str], detailed: bool) -> list[str]:
                      f"{_text(criterion['description'])}")
     for entry in task.evidence:
         freshness = "current revision" if entry["revision"] == task.revision else "stale revision"
-        lines.append(f"  - Manual declaration for `{entry['criterion_id']}`: {entry['outcome']} · "
+        label = "Manual declaration"
+        if entry["type"] == "automated":
+            label = f"Automated check `{entry['check_id']}`"
+            if entry["stale"]:
+                label += " (stale)"
+        lines.append(f"  - {label} for `{entry['criterion_id']}`: {entry['outcome']} · "
                      f"{freshness} {entry['revision']} · {_text(entry['recorded_at'])}")
     for review in task.review_history:
         rationale = f" · {_text(review['rationale'])}" if review["rationale"] else ""
@@ -112,8 +121,8 @@ def render_handoff(snapshot: HandoffSnapshot, format: str) -> str:
         "**Review before sharing.** This view summarizes local records. It does not authenticate "
         "claims, establish evidence freshness, run tests, inspect source files, or scan for secrets.",
         "",
-        "Evidence entries are manual declarations. Automated verification is unavailable in "
-        "this handoff. Current and stale refer to task revision only. Evidence notes are omitted.",
+        "Evidence may include manual declarations and automated results. Revision labels "
+        "alone cannot establish freshness. Evidence notes and command output are omitted.",
         "",
         f"- Project ID: `{project.id}`",
         f"- Description: {_text(project.description) or 'None recorded'}",
