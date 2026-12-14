@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+Core QA now runs automatically for Ubuntu Python 3.11.18, Ubuntu Python
+3.14.11, Windows Python 3.11, Windows Python 3.14.11, and macOS Python
+3.14.11. macOS Python 3.11 is a separate manually triggered compatibility
+check. It remains unverified because hosted runners were not acquired, and
+it is outside the established verification matrix. The published v0.1.0
+verification results are unchanged. The workflow actions are pinned to
+releases that run on Node.js 24. This section does not claim that the new
+workflow has passed.
+
 ## 0.1.0 — 2026-12-14
 
 First GitHub release. PyPI is not used.

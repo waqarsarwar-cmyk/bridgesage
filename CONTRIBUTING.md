@@ -9,8 +9,8 @@ maintainer is Waqar Sarwar. See `LICENSE`.
 ## Setup
 
 Use Python 3.11 or newer. Hosted verification is recorded in the README.
-Windows Python 3.11.9 and the unrun macOS Python 3.11 job are not trusted
-release-artifact builds.
+Windows Python 3.11.9 and macOS Python 3.11 are not trusted release-artifact
+builds. macOS Python 3.11 is outside the core matrix and remains unverified.
 
 ```sh
 python -m venv .venv
@@ -39,11 +39,12 @@ reports can contain project text; review them before adding them to a commit.
 ## Pull requests
 
 Describe the behavior change and how you tested it. Do not claim that
-continuous integration passed unless you have an actual run. The workflow in
-`.github/workflows/qa.yml` has hosted results recorded in the README for
-94959ba805d91e70cc5215c77b48025eff36da5a. macOS Python 3.11 has not run.
-Do not claim support for an operating system or Python version that the
-change did not run.
+continuous integration passed unless you have an actual run. Core QA in
+`.github/workflows/qa.yml` runs on pushes and pull requests. The manual
+workflow in `.github/workflows/extended-compatibility.yml` covers only
+macOS Python 3.11, which has not run and is outside the established matrix.
+Historical v0.1.0 results are in the README. Do not claim support for an
+operating system or Python version that the change did not run.
 
 See `SECURITY.md` for command and record hazards, and `CODE_OF_CONDUCT.md`
 for how to work with other contributors.

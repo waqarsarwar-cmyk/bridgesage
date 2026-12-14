@@ -284,9 +284,18 @@ The public maintainer is Waqar Sarwar. See [LICENSE](LICENSE).
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers the local test install.
 [SECURITY.md](SECURITY.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) describe
-hazards and contributor conduct. The workflow at
-[.github/workflows/qa.yml](.github/workflows/qa.yml) builds and tests on
-Windows, Linux, and macOS for Python 3.11 and 3.14. Hosted results for
+hazards and contributor conduct. Core QA at
+[.github/workflows/qa.yml](.github/workflows/qa.yml) runs on pushes and
+pull requests. It builds, installs, and tests Ubuntu Python 3.11.18,
+Ubuntu Python 3.14.11, Windows Python 3.11, Windows Python 3.14.11, and
+macOS Python 3.14.11. macOS Python 3.11 is not in that matrix. The manual
+workflow at
+[.github/workflows/extended-compatibility.yml](.github/workflows/extended-compatibility.yml)
+covers only that combination. Hosted runners were not acquired for it on
+repeated attempts, so it remains unverified and outside the established
+verification matrix. This change does not claim a new passing run.
+
+Historical v0.1.0 results are unchanged. Hosted results for
 94959ba805d91e70cc5215c77b48025eff36da5a are:
 
 | Environment | Result |
@@ -301,7 +310,10 @@ Windows, Linux, and macOS for Python 3.11 and 3.14. Hosted results for
 The seven skips are Windows-only path checks. macOS Python 3.11 did not run
 because no hosted runner was acquired. These results are not an independent
 security audit, and they do not mean that every job in the matrix passed.
-The 3.14 jobs request 3.14.11, which includes the
+The v0.1.0 commit `b88b6aa1d7f4111be2bf923184cf48f162f431b0` ran that same
+six-job workflow. Five jobs succeeded, and the macOS Python 3.11 job was
+cancelled before a runner started it. The 3.14 jobs request 3.14.11, which
+includes the
 certificate denylist from CVE-2026-115557. The patched 3.11 release is
 3.11.18. The GitHub Actions Python manifest currently publishes that release
 for Linux only, so the Windows and macOS 3.11 jobs are not pinned to it.

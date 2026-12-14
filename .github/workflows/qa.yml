@@ -1,4 +1,4 @@
-name: QA
+name: Core QA
 
 on:
   pull_request:
@@ -14,16 +14,16 @@ jobs:
       fail-fast: false
       matrix:
         # 3.11.18 and 3.14.11 include the CVE-2026-115557 denylist.
-        # The Actions manifest has no Windows or macOS build of 3.11.18.
-        # Those 3.11 jobs check compatibility only. Their interpreters can
-        # still accept the compromised certificates, so their outputs are
+        # The Actions manifest has no Windows build of 3.11.18.
+        # The Windows 3.11 job checks compatibility only. Its interpreter
+        # can still accept the compromised certificates, so its outputs are
         # not trusted release artifacts.
+        # macOS Python 3.11 is not in this matrix. It is unverified and is
+        # started only by the manual extended compatibility workflow.
         include:
           - os: ubuntu-latest
             python: "3.11.18"
           - os: windows-latest
-            python: "3.11"
-          - os: macos-latest
             python: "3.11"
           - os: ubuntu-latest
             python: "3.14.11"
@@ -34,10 +34,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
       - name: Build source and wheel distributions

@@ -1,0 +1,42 @@
+name: Extended compatibility
+
+# Manual only. macOS Python 3.11 remains unverified: hosted runners were
+# not acquired on repeated attempts. This job is outside the established
+# Core QA matrix. Do not treat its output as a trusted release artifact.
+# The Actions manifest has no macOS build of patched Python 3.11.18, so
+# this interpreter can still accept the compromised certificates from
+# CVE-2026-115557.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package-and-test:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Build source and wheel distributions
+        run: |
+          python --version
+          python -m pip install "pip @ https://files.pythonhosted.org/packages/3f/06/3e4420302363fbb71be3c7f35ce042f54bfca330e3e66b3a2e3c4cca579f/pip-26.2.2-py3-none-any.whl#sha256=fd7f4dfa8190e014013b9f08f3e973f4e4c26ffd179a204895533a7254813a70"
+          python -m pip install --upgrade "pip>=26.2.2"
+          python -m pip install build
+          python -m build
+      - name: Install the wheel with test dependencies
+        run: python -c "import pathlib, subprocess, sys; wheel, = pathlib.Path('dist').glob('*.whl'); subprocess.check_call([sys.executable, '-m', 'pip', 'install', str(wheel) + '[test]'])"
+      - name: Check installed package
+        run: |
+          python -m pip check
+          bridgesage --version
+          python -m bridgesage --help
+      - name: Run tests
+        run: python -m pytest -q
