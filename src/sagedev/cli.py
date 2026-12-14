@@ -6,7 +6,7 @@ from dataclasses import asdict
 from importlib.metadata import version
 from pathlib import Path
 
-from . import context, storage, tasks
+from . import context, handoff, storage, tasks
 from .application import initialize
 from .errors import InvalidInput, SageDevError
 from .models import TASK_STATUSES
@@ -56,6 +56,11 @@ def main(argv: list[str] | None = None) -> int:
     add = decision_actions.add_parser("add", allow_abbrev=False)
     add.add_argument("--file", required=True, type=Path)
     _task_arguments(commands)
+    handoff_parser = commands.add_parser("handoff", help="generate a local project handoff")
+    handoff_actions = handoff_parser.add_subparsers(required=True)
+    generate = handoff_actions.add_parser("generate", allow_abbrev=False)
+    generate.add_argument("--format", choices=("compact", "detailed"), required=True)
+    generate.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
     try:
         if not args.project.strip() or "\x00" in args.project:
@@ -92,6 +97,12 @@ def _run(root: Path, args: argparse.Namespace) -> None:
         _write_stdout(project_status + "\n".join(lines) + "\n")
     elif args.command == "task":
         _run_task(root, args)
+    elif args.command == "handoff":
+        rendered = handoff.render_handoff(handoff.collect_handoff(root), args.format)
+        if args.output is None:
+            _write_stdout(rendered)
+        else:
+            storage.write_export(args.output, rendered)
     elif args.action == "update":
         context.update_context(root, storage.read_input(args.file))
         print("Updated context")

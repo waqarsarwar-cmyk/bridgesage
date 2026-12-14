@@ -172,3 +172,40 @@ reviewer label and manual evidence are declarations. SageDev does not
 authenticate reviewer identity or independently verify manual claims.
 Creating a task requires a local filesystem that supports hard links for
 atomic creation.
+
+
+## Generate a handoff
+
+```sh
+sagedev --project demo handoff generate --format compact
+sagedev --project demo handoff generate --format detailed --output handoff.md
+```
+
+Both formats summarize the project, constraints, approved decisions and task
+states. They prioritize next actions and blockers. Compact includes task IDs
+and evidence counts. Detailed adds scope, criteria, evidence outcomes, review
+history and relative record paths. Task groups and IDs have a stable order.
+Tasks with blockers or unapproved dependencies stay out of the suggested
+next actions.
+
+For example, a compact handoff might include the following.
+
+```markdown
+## Next actions
+
+- `example` — recorded next step: Compare the output
+
+## Current work and review
+
+- `example` — Check the output · in progress
+```
+
+Output is UTF-8 Markdown. The default is stdout. An explicit output path must
+name a new file outside `.sagedev` and use an existing parent directory.
+Relative paths are resolved from the current directory. File publication
+requires hard-link support. Handoffs leave local records unchanged.
+
+Review content before sharing. Evidence and approvals are declarations.
+Revision labels distinguish current from stale entries. They cannot establish
+freshness or authenticate a reviewer. Handoffs omit evidence notes and never
+run tests, inspect source files or scan for secrets.

@@ -1,0 +1,155 @@
+"""Collect and render a derived handoff from validated local records."""
+
+from dataclasses import dataclass
+from pathlib import Path
+from string import punctuation
+
+from . import context, tasks
+from .errors import InvalidInput
+from .models import Task
+
+
+@dataclass(frozen=True)
+class HandoffSnapshot:
+    context: context.ContextSnapshot
+    tasks: tuple[Task, ...]
+
+
+def collect_handoff(root: Path) -> HandoffSnapshot:
+    """Load project, context, decisions and tasks without inspecting source files."""
+    return HandoffSnapshot(context.get_context(root), tuple(tasks.list_tasks(root)))
+
+
+# Encode punctuation before it can become Markdown syntax, HTML, or an autolink.
+_LITERAL = str.maketrans({char: f"&#{ord(char)};" for char in punctuation})
+_GROUPS = (
+    ("Current work and review", ("in progress", "under review", "ready", "blocked", "rejected")),
+    ("Completed work", ("implemented", "approved")),
+    ("Pending and deferred work", ("pending", "deferred")),
+)
+
+
+def _text(value: str) -> str:
+    printable = "".join(char if char.isprintable() or char in "\r\n" else " " for char in value)
+    return " ⏎ ".join(line.strip().translate(_LITERAL) for line in printable.splitlines())
+
+
+def _waiting(task: Task, approved: set[str]) -> list[str]:
+    return sorted(set(task.dependencies) - approved)
+
+
+def _next_actions(records: list[Task], approved: set[str]) -> list[str]:
+    actions = []
+    for task in records:
+        if task.blockers or _waiting(task, approved):
+            continue
+        if task.status == "under review":
+            actions.append(f"- `{task.id}` — review the record and assess the declared evidence.")
+        elif task.status == "implemented":
+            actions.append(f"- `{task.id}` — assess readiness for technical review.")
+        elif task.status in ("ready", "in progress") and task.next_step:
+            actions.append(f"- `{task.id}` — recorded next step: {_text(task.next_step)}")
+    return actions or ["No recorded next action for unblocked work or review."]
+
+
+def _task_lines(task: Task, approved: set[str], detailed: bool) -> list[str]:
+    waiting = _waiting(task, approved)
+    state = "implemented (awaiting review)" if task.status == "implemented" else task.status
+    lines = [f"- `{task.id}` — {_text(task.title)} · {state}"]
+    lines.extend(f"  - Blocker: {_text(item)}" for item in task.blockers)
+    if waiting:
+        lines.append("  - Awaiting dependency approval: " + ", ".join(f"`{dep}`" for dep in waiting))
+    current = [entry for entry in task.evidence if entry["revision"] == task.revision]
+    missing = {criterion["id"] for criterion in task.criteria} - {e["criterion_id"] for e in current}
+    if not detailed:
+        if task.criteria or task.evidence:
+            lines.append(f"  - Manual evidence entries: {len(current)} current, "
+                         f"{len(task.evidence) - len(current)} stale. "
+                         f"Criteria missing current evidence: {len(missing)}.")
+        return lines
+
+    lines.extend([
+        f"  - Record: `.sagedev/tasks/{task.id}.json` · revision {task.revision}",
+        f"  - Objective: {_text(task.objective)}",
+        "  - Scope: " + ("; ".join(map(_text, task.scope)) or "None recorded"),
+        "  - Out of scope: " + ("; ".join(map(_text, task.out_of_scope)) or "None recorded"),
+    ])
+    if task.dependencies:
+        lines.append("  - Dependencies: " + ", ".join(
+            f"`{dep}` ({'approved' if dep in approved else 'awaiting approval'})"
+            for dep in sorted(task.dependencies)
+        ))
+    if task.next_step:
+        lines.append(f"  - Recorded next step: {_text(task.next_step)}")
+    for criterion in sorted(task.criteria, key=lambda item: item["id"]):
+        cid = criterion["id"]
+        annotations = ["required" if criterion["required"] else "optional"]
+        if cid in missing:
+            annotations.append("missing current evidence")
+        lines.append(f"  - Criterion `{cid}` ({', '.join(annotations)}): "
+                     f"{_text(criterion['description'])}")
+    for entry in task.evidence:
+        freshness = "current revision" if entry["revision"] == task.revision else "stale revision"
+        lines.append(f"  - Manual declaration for `{entry['criterion_id']}`: {entry['outcome']} · "
+                     f"{freshness} {entry['revision']} · {_text(entry['recorded_at'])}")
+    for review in task.review_history:
+        rationale = f" · {_text(review['rationale'])}" if review["rationale"] else ""
+        lines.append(f"  - Declared review: {review['decision']} by {_text(review['reviewer'])} · "
+                     f"revision {review['revision']} · {_text(review['time'])}{rationale}")
+    return lines
+
+
+def render_handoff(snapshot: HandoffSnapshot, format: str) -> str:
+    """Render Markdown in stable status-group and record-ID order."""
+    if format not in ("compact", "detailed"):
+        raise InvalidInput("expected compact or detailed handoff format")
+    detailed = format == "detailed"
+    project, ctx = snapshot.context.project, snapshot.context.context
+    records = sorted(snapshot.tasks, key=lambda task: task.id)
+    approved = {task.id for task in records if task.status == "approved"}
+    lines = [
+        f"# {_text(project.name)} — {format} handoff", "",
+        "**Review before sharing.** This view summarizes local records. It does not authenticate "
+        "claims, establish evidence freshness, run tests, inspect source files, or scan for secrets.",
+        "",
+        "Evidence entries are manual declarations. Automated verification is unavailable in "
+        "this handoff. Current and stale refer to task revision only. Evidence notes are omitted.",
+        "",
+        f"- Project ID: `{project.id}`",
+        f"- Description: {_text(project.description) or 'None recorded'}",
+        f"- Project status: {_text(ctx.status)}",
+        "", "## Next actions", "",
+        *_next_actions(records, approved),
+    ]
+    for title, statuses in _GROUPS:
+        lines.extend(["", f"## {title}", ""])
+        selected = [task for task in records if task.status in statuses]
+        if not selected:
+            lines.append("None recorded.")
+        for task in selected:
+            lines.extend(_task_lines(task, approved, detailed))
+
+    for title, items in (("Objectives", ctx.objectives), ("Approved requirements", ctx.requirements),
+                         ("Constraints", ctx.constraints)):
+        lines.extend(["", f"## {title}", ""])
+        lines.extend([f"- {_text(item)}" for item in items] or ["None recorded."])
+
+    lines.extend(["", "## Approved decisions", ""])
+    decisions = sorted(snapshot.context.decisions, key=lambda decision: decision.id)
+    if not decisions:
+        lines.append("None recorded.")
+    for decision in decisions:
+        lines.append(f"- {_text(decision.text)} — rationale: {_text(decision.rationale)}")
+        if detailed:
+            lines.append(f"  - Record: `.sagedev/decisions/{decision.id}.json`")
+            lines.append(f"  - Decision date: {_text(decision.date)}")
+            lines.append(f"  - Declared approval by {_text(decision.approval['reviewer'])} "
+                         f"· revision {decision.approval['revision']} · {_text(decision.approval['time'])}")
+            lines.append(f"  - Approval rationale: {_text(decision.approval['rationale'])}")
+
+    lines.extend(["", "## Record references", "", "- `.sagedev/project.json` and `.sagedev/context.json`",
+                  "- `.sagedev/tasks/<id>.json` and `.sagedev/decisions/<id>.json`"])
+    if not detailed:
+        lines.extend(["", "Compact view summarizes tasks and evidence. Use the detailed format "
+                      "or the local records for scope, criteria and review history."])
+    return "\n".join(lines) + "\n"
