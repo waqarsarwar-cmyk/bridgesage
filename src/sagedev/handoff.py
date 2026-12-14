@@ -38,18 +38,18 @@ def _waiting(task: Task, approved: set[str]) -> list[str]:
     return sorted(set(task.dependencies) - approved)
 
 
-def _next_actions(records: list[Task], approved: set[str]) -> list[str]:
+def next_actions(records: list[Task], approved: set[str]) -> list[dict[str, str]]:
     actions = []
     for task in records:
         if task.blockers or _waiting(task, approved):
             continue
         if task.status == "under review":
-            actions.append(f"- `{task.id}` — review the record and assess the declared evidence.")
+            actions.append(dict(task_id=task.id, source="derived", action="review the record and assess the declared evidence."))
         elif task.status == "implemented":
-            actions.append(f"- `{task.id}` — assess readiness for technical review.")
+            actions.append(dict(task_id=task.id, source="derived", action="assess readiness for technical review."))
         elif task.status in ("ready", "in progress") and task.next_step:
-            actions.append(f"- `{task.id}` — recorded next step: {_text(task.next_step)}")
-    return actions or ["No recorded next action for unblocked work or review."]
+            actions.append(dict(task_id=task.id, source="recorded", action=task.next_step))
+    return actions
 
 
 def _task_lines(task: Task, approved: set[str], detailed: bool) -> list[str]:
@@ -128,7 +128,10 @@ def render_handoff(snapshot: HandoffSnapshot, format: str) -> str:
         f"- Description: {_text(project.description) or 'None recorded'}",
         f"- Project status: {_text(ctx.status)}",
         "", "## Next actions", "",
-        *_next_actions(records, approved),
+        *([f"- `{item['task_id']}` — "
+           f"{'recorded next step: ' if item['source'] == 'recorded' else ''}{_text(item['action'])}"
+           for item in next_actions(records, approved)]
+          or ["No recorded next action for unblocked work or review."]),
     ]
     for title, statuses in _GROUPS:
         lines.extend(["", f"## {title}", ""])

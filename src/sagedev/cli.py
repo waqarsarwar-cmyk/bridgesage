@@ -6,7 +6,7 @@ from dataclasses import asdict
 from importlib.metadata import version
 from pathlib import Path
 
-from . import context, handoff, storage, tasks, verifier
+from . import context, handoff, reports, storage, tasks, verifier
 from .application import initialize
 from .errors import InvalidInput, SageDevError
 from .models import TASK_STATUSES
@@ -65,6 +65,13 @@ def main(argv: list[str] | None = None) -> int:
     generate = handoff_actions.add_parser("generate", allow_abbrev=False)
     generate.add_argument("--format", choices=("compact", "detailed"), required=True)
     generate.add_argument("--output", type=Path)
+    report = commands.add_parser("report", help="generate a read-only project report")
+    report_actions = report.add_subparsers(required=True)
+    report_generate = report_actions.add_parser("generate", allow_abbrev=False)
+    report_generate.add_argument("--type", choices=reports.REPORT_TYPES, required=True)
+    report_generate.add_argument("--format", choices=reports.REPORT_FORMATS, required=True)
+    report_generate.add_argument("--task")
+    report_generate.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
     try:
         if not args.project.strip() or "\x00" in args.project:
@@ -111,6 +118,13 @@ def _run(root: Path, args: argparse.Namespace) -> None:
         _run_task(root, args)
     elif args.command == "handoff":
         rendered = handoff.render_handoff(handoff.collect_handoff(root), args.format)
+        if args.output is None:
+            _write_stdout(rendered)
+        else:
+            storage.write_export(args.output, rendered)
+    elif args.command == "report":
+        report = reports.collect_report(root, args.type, args.task)
+        rendered = reports.render_report(report, args.format)
         if args.output is None:
             _write_stdout(rendered)
         else:

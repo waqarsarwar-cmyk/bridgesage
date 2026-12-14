@@ -281,3 +281,43 @@ It reads ordinary local Git refs when available. Worktrees with external Git
 metadata may lack a commit ID. This is a best-effort freshness check. It cannot
 establish the state of every command input, detect all changes or authenticate
 local records. Rerun checks after relevant changes.
+
+
+## Generate a report
+
+```powershell
+sagedev --project demo report generate --type implementation --task example --format markdown
+sagedev --project demo report generate --type verification --task example --format json
+sagedev --project demo report generate --type progress --format json --output progress.json
+```
+
+| Type | Selection | Contents |
+|---|---|---|
+| implementation | One task, required | Scope, planned work, evidence and review history |
+| verification | One task, required | Configured checks, recorded evidence states and approval eligibility |
+| progress | Whole project | Lifecycle counts, dependencies, blockers and next actions |
+| issues | Whole project | Recorded blockers and rejections, plus derived dependency and evidence issues |
+| release | Whole project | Approved and unapproved work, evidence summary and known issues |
+| handoff | Whole project | Context, decisions, detailed task records and next actions |
+
+Project-wide reports reject `--task`. JSON includes `schema_version` (1),
+`report_type`, `project`, `data`, `review_before_sharing` and `limitations`.
+Markdown presents the same fields for reading. Missing optional facts use
+null in JSON. An empty project has zero tasks and a null approved proportion.
+Evidence state describes the latest applicable entry. The history preserves
+recorded outcomes and revisions separately.
+
+Reports go to stdout by default. `--output` writes a new UTF-8 file with the
+same export protections as handoffs. Review reports before sharing. Evidence
+notes, configured arguments and configuration values, and raw command output
+are omitted. Project records can still contain private information.
+Report generation does not authenticate claims, rerun checks, change local
+records or establish evidence freshness. Release readiness remains unestablished
+and publication requires separate authorization.
+
+For an integrated workflow, initialize a project, record context and decisions,
+define tasks and dependencies, and move implemented work through review.
+Inspect any configured commands with `task show` before explicitly authorizing
+trusted verification commands. Record an approval separately once the required
+criteria pass, then generate a handoff and progress or verification report.
+A report cannot authorize a command or grant approval.
