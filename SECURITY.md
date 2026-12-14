@@ -27,8 +27,10 @@ vulnerability scanner.
 ## Reporting a vulnerability
 
 No public security email address is designated. Report a vulnerability
-privately to Waqar Sarwar, the project maintainer, and do not include live
-credentials or private project data in the report.
+through GitHub private vulnerability reporting:
 
-This repository has not published a release. Do not treat the presence of
-`SECURITY.md` as a claim that an independent security audit is complete.
+<https://github.com/waqarsarwar-cmyk/bridgesage/security/advisories/new>
+
+Do not include live credentials or private project data in the report.
+
+Publication of a release is not an independent security audit.

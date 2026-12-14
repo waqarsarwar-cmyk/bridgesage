@@ -8,9 +8,9 @@ maintainer is Waqar Sarwar. See `LICENSE`.
 
 ## Setup
 
-Use Python 3.11 or newer. The commands below were checked with the repository
-virtual environment on Windows and Python 3.14.5. Python 3.11, Linux, and
-macOS have not been executed in this repository's verification.
+Use Python 3.11 or newer. Hosted verification is recorded in the README.
+Windows Python 3.11.9 and the unrun macOS Python 3.11 job are not trusted
+release-artifact builds.
 
 ```sh
 python -m venv .venv
@@ -40,9 +40,10 @@ reports can contain project text; review them before adding them to a commit.
 
 Describe the behavior change and how you tested it. Do not claim that
 continuous integration passed unless you have an actual run. The workflow in
-`.github/workflows/qa.yml` is present and has not been executed from this
-repository. Do not claim support for an operating system or Python version
-that the change did not run.
+`.github/workflows/qa.yml` has hosted results recorded in the README for
+94959ba805d91e70cc5215c77b48025eff36da5a. macOS Python 3.11 has not run.
+Do not claim support for an operating system or Python version that the
+change did not run.
 
 See `SECURITY.md` for command and record hazards, and `CODE_OF_CONDUCT.md`
 for how to work with other contributors.

@@ -7,13 +7,10 @@ to the code. It tracks context, decisions, tasks, checks, approvals, handoffs,
 and reports in a `.bridgesage` directory. It does not require an account, a
 network connection, or an AI subscription.
 
-The Python package and the CLI command are `bridgesage`. Version 0.1.0 is not
-published, and no Git remote is configured. The intended GitHub repository is
-<https://github.com/waqarsarwar-cmyk/bridgesage>. The preferred domain is
-bridgesage.dev. Ownership of that domain is not confirmed. Python 3.11 or
-newer is required. The implementation baseline was tested on Windows with
-Python 3.14.5. Python 3.11, Linux, macOS, and GitHub Actions have not been
-executed, so this README does not claim that those environments pass.
+The Python package and the CLI command are `bridgesage`. Version 0.1.0 is
+distributed from
+<https://github.com/waqarsarwar-cmyk/bridgesage>. PyPI is not required.
+Python 3.11 or newer is required.
 
 ## The problem
 
@@ -41,6 +38,18 @@ the package. See [docs/agents.md](docs/agents.md) for working with Codex,
 Cursor, or no agent at all.
 
 ## Install
+
+Release 0.1.0 is installed from GitHub. PyPI is not used.
+
+```sh
+python -m pip install https://github.com/waqarsarwar-cmyk/bridgesage/releases/download/v0.1.0/bridgesage-0.1.0-py3-none-any.whl
+```
+
+The tagged source archive is an alternative:
+
+```sh
+python -m pip install https://github.com/waqarsarwar-cmyk/bridgesage/archive/refs/tags/v0.1.0.tar.gz
+```
 
 From a checkout:
 
@@ -277,8 +286,22 @@ The public maintainer is Waqar Sarwar. See [LICENSE](LICENSE).
 [SECURITY.md](SECURITY.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) describe
 hazards and contributor conduct. The workflow at
 [.github/workflows/qa.yml](.github/workflows/qa.yml) builds and tests on
-Windows, Linux, and macOS for Python 3.11 and 3.14. It is configuration only
-until it has been executed. The 3.14 jobs request 3.14.11, which includes the
+Windows, Linux, and macOS for Python 3.11 and 3.14. Hosted results for
+94959ba805d91e70cc5215c77b48025eff36da5a are:
+
+| Environment | Result |
+|---|---|
+| Ubuntu, Python 3.11.18 | 228 passed, 7 skipped |
+| Windows, Python 3.11.9 | 235 passed |
+| Ubuntu, Python 3.14.11 | 228 passed, 7 skipped |
+| Windows, Python 3.14.11 | 235 passed |
+| macOS, Python 3.14.11 | 228 passed, 7 skipped |
+| macOS, Python 3.11 | Not run |
+
+The seven skips are Windows-only path checks. macOS Python 3.11 did not run
+because no hosted runner was acquired. These results are not an independent
+security audit, and they do not mean that every job in the matrix passed.
+The 3.14 jobs request 3.14.11, which includes the
 certificate denylist from CVE-2026-115557. The patched 3.11 release is
 3.11.18. The GitHub Actions Python manifest currently publishes that release
 for Linux only, so the Windows and macOS 3.11 jobs are not pinned to it.
