@@ -1,0 +1,18 @@
+# Changelog
+
+## 0.1.0 — unreleased
+
+This version has not been published.
+
+The local CLI can initialize a project, update context, record decisions,
+manage task lifecycle and dependencies, verify file and configuration checks,
+run explicitly authorized commands, approve or reject work, and generate
+handoffs and reports.
+
+Runtime dependencies are limited to the Python standard library. Python 3.11
+or newer is required. Verification recorded for the implementation baseline
+was Windows on Python 3.14.5. Python 3.11, Linux, macOS, and GitHub Actions
+have not been executed for that baseline.
+
+Publication is waiting on a founder decision for the copyright holder, Git
+author metadata, and the remaining release conditions in the project records.

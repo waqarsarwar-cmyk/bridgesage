@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "status": "Recording local notes",
+  "objectives": ["Keep a small notes project on this computer"],
+  "requirements": ["Record decisions before changing the notes layout"],
+  "constraints": ["Do not send project records to a network service"]
+}

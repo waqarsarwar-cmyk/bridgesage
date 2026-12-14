@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "prepare-notes",
+  "title": "Prepare the notes project",
+  "objective": "Confirm the example files are present and marked local",
+  "scope": ["Check README.md", "Check settings.json"],
+  "out_of_scope": ["Publish the notes", "Run a networked service"],
+  "criteria": [
+    {
+      "id": "files",
+      "description": "The notes file and local setting are present",
+      "required": true,
+      "checks": [
+        {"id": "readme", "type": "file", "path": "README.md"},
+        {
+          "id": "mode",
+          "type": "config",
+          "path": "settings.json",
+          "keys": ["mode"],
+          "expected": "local"
+        }
+      ]
+    }
+  ],
+  "next_step": "Verify the file and configuration checks"
+}

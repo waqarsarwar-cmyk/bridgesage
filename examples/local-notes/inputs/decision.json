@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "f4e8c2a1-6b3d-4d9e-8f70-1a2b3c4d5e6f",
+  "text": "Store notes only in the project directory",
+  "rationale": "The example must remain understandable without an account or network",
+  "date": "2026-12-14T00:00:00Z",
+  "approval": {
+    "reviewer": "Example reviewer",
+    "time": "2026-12-14T00:00:00Z",
+    "revision": 1,
+    "decision": "approved",
+    "rationale": "Matches the local-only constraint"
+  }
+}

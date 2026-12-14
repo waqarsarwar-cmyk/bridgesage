@@ -1,0 +1,18 @@
+name: Feature request
+description: Suggest a change inside the local-first CLI
+title: "request: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What local workflow is difficult today?
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: Proposed change
+      description: SageDev does not add accounts, hosted services, or a required AI integration.
+    validations:
+      required: true

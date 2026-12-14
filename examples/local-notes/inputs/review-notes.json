@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "review-notes",
+  "title": "Review the notes",
+  "objective": "Read the prepared notes before handing the project on",
+  "dependencies": ["prepare-notes"],
+  "criteria": [
+    {
+      "id": "read",
+      "description": "The notes were read",
+      "required": true
+    }
+  ],
+  "next_step": "Read the notes and record a manual result"
+}

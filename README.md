@@ -1,70 +1,98 @@
 # SageDev OSS
 
-SageDev 0.1.0 initializes local projects and manages their context.
-It requires Python 3.11 or newer.
-The installed CLI uses only the standard library and works offline.
+SageDev is a local command-line tool for keeping software project records next
+to the code. It tracks context, decisions, tasks, checks, approvals, handoffs,
+and reports in a `.sagedev` directory. It does not require an account, a
+network connection, or an AI subscription.
 
-## Install and try it
+Version 0.1.0 is not published. Python 3.11 or newer is required. The
+implementation baseline was tested on Windows with Python 3.14.5. Python 3.11,
+Linux, macOS, and GitHub Actions have not been executed, so this README does
+not claim that those environments pass.
 
-From this checkout in an activated virtual environment, run
+## The problem
+
+Project decisions and task state often live in chat transcripts. A later
+session cannot tell which statements were checked, which files changed, or who
+recorded an approval. Copying that history between tools loses the distinction
+between a claim and evidence.
+
+## The approach
+
+SageDev stores UTF-8 JSON records in the project tree and prints derived
+Markdown or JSON views. Five modules share one storage layer:
+
+| Module | What it does |
+|---|---|
+| Context Manager | Objectives, requirements, constraints, status, decisions, and export |
+| Task Manager | IDs, scope, dependencies, lifecycle, criteria, and explicit approval |
+| Task Verifier | File, configuration, and explicitly authorized command checks |
+| Handoff Generator | Compact or detailed Markdown for the next session |
+| Report Generator | Implementation, verification, progress, issues, release, and handoff reports |
+
+The CLI calls application functions. Those functions use shared models and
+storage. The core does not call an AI provider, and an agent is not part of
+the package. See [docs/agents.md](docs/agents.md) for working with Codex,
+Cursor, or no agent at all.
+
+## Install
+
+From a checkout:
 
 ```sh
-python -m pip install -e .
-sagedev --help
+python -m pip install -e ".[test]"
+python -m sagedev --help
 python -m sagedev --version
-mkdir demo
-sagedev --project demo init --name "Demo"
 ```
 
-Use `sagedev init --name "Demo"` inside the target directory instead to use
-the current directory. Both entry points accept the same options. Put
-`--project PATH` before `init`. Choose an existing directory without symlinks,
-junctions or parent traversal. Names must be printable and nonblank.
+The `sagedev` command is equivalent to `python -m sagedev`. The test extra
+installs pytest. Runtime dependencies are empty. There is no published package
+index entry yet. An offline reinstall, when setuptools is already installed,
+needs `--no-build-isolation`. An isolated build cannot see that installed copy
+when no package index is available.
 
-Initialization creates UTF-8 schema 1 records in `.sagedev/project.json`
-and `.sagedev/context.json`, plus empty `tasks/`, `decisions/`, `reports/`
-and `handoffs/` directories under `.sagedev/`. It stages the complete directory
-locally before renaming it. Use one writer at a time. Any existing
-`.sagedev` is preserved. Inspect incomplete or damaged records manually.
-Keep local records private and review them before sharing.
-
-Errors go to stderr. Exit codes are 0 for success, 2 for invalid arguments,
-3 for a missing project record, 4 for an existing workspace or destination and 6 for
-storage errors or unsafe links.
-
-## Tests
-
-Install the development extra with `python -m pip install -e ".[test]"`
-and run `python -m pytest -q`.
-
-
-## Manage project context
+Create a project in an existing directory that is not reached through a
+symlink, junction, or parent-directory escape:
 
 ```sh
-sagedev --project demo status
-sagedev --project demo context show
-sagedev --project demo context update --file context-update.json
-sagedev --project demo context decision add --file decision.json
-sagedev --project demo context export --format markdown
-sagedev --project demo context export --format json --output context-export.json
+python -m sagedev --project demo init --name "Demo"
 ```
 
-Updates accept a UTF-8 JSON object with schema version 1. For example, save
-the following as `context-update.json`.
+`--project` comes before the command. The default project is the current
+directory. Initialization writes schema 1 records under `.sagedev/` and does
+not replace an existing workspace.
+
+## Quick start
+
+The synthetic project in [examples/local-notes](examples/local-notes/README.md)
+covers context, a decision, task lifecycle, a failed dependency transition,
+file and configuration verification, explicit approval, a handoff, and reports.
+Copy it to `demo` and run the commands in that README. Those commands were
+executed in an isolated temporary directory during documentation verification.
+
+## Context
+
+```sh
+python -m sagedev --project demo status
+python -m sagedev --project demo context show
+python -m sagedev --project demo context update --file context-update.json
+python -m sagedev --project demo context decision add --file decision.json
+python -m sagedev --project demo context export --format markdown
+python -m sagedev --project demo context export --format json --output context-export.json
+```
+
+An update is a UTF-8 JSON object with `schema_version` 1. Include any of
+`objectives`, `requirements`, `constraints`, and `status` for the context, or
+`name` and `description` for the project. Omitted fields stay as they are. A
+list you supply replaces that list. `[]` clears a list, and `""` clears the
+description. Text must be printable and single-line.
 
 ```json
 {"schema_version": 1, "status": "In progress", "objectives": ["Work offline"]}
 ```
 
-Each update targets one record. Provide any of `objectives`, `requirements`,
-`constraints` and `status` to update the context. Provide `name` or
-`description` to update the project, for example
-`{"schema_version": 1, "description": "Local demo"}`. Omitted fields are
-preserved. A supplied list replaces that list in full. Use `[]` to clear a
-list and an empty string to clear the description. Project ID, creation time
-and prior decisions are retained. Text fields accept printable single-line text.
-
-A decision file contains the following fields.
+Decisions use a new canonical UUID. Times must be UTC. The reviewer field is a
+label, not an authenticated identity.
 
 ```json
 {
@@ -83,32 +111,21 @@ A decision file contains the following fields.
 }
 ```
 
-Use a fresh canonical UUID for each decision. Duplicate IDs are refused.
-Dates and approval times must be UTC. The reviewer label records a declaration
-of approval. SageDev does not authenticate that identity.
+Exports default to stdout. `--output` must be a new file outside `.sagedev`.
 
-`context show` displays Markdown. Exports include project, context and approved
-decisions. The JSON export is a snapshot. Use the partial update format above
-to make changes. Output defaults to stdout. `--output` accepts a new file
-outside `.sagedev` with an existing parent. Relative file arguments are
-resolved from the current working directory. New exports and decisions use
-atomic creation on a local filesystem that supports hard links. Review exports
-before sharing.
-
-
-## Manage tasks
+## Tasks
 
 ```sh
-sagedev --project demo task create --file task.json
-sagedev --project demo task list --status pending
-sagedev --project demo task show example
-sagedev --project demo task update example --file patch.json
-sagedev --project demo task approve example --by "Reviewer"
-sagedev --project demo task reject example --by "Reviewer" --reason "Rework required"
-sagedev --project demo status
+python -m sagedev --project demo task create --file task.json
+python -m sagedev --project demo task list --status pending
+python -m sagedev --project demo task show example
+python -m sagedev --project demo task update example --file patch.json
+python -m sagedev --project demo task approve example --by "Reviewer"
+python -m sagedev --project demo task reject example --by "Reviewer" --reason "Rework required"
 ```
 
-A create file is a UTF-8 JSON object. New tasks start pending at revision 1.
+New tasks start at `pending`, revision 1. Create requires `schema_version`,
+`id`, `title`, and `objective`.
 
 ```json
 {
@@ -118,27 +135,15 @@ A create file is a UTF-8 JSON object. New tasks start pending at revision 1.
   "objective": "Confirm the expected output",
   "scope": ["Check the local output"],
   "out_of_scope": ["Remote checks"],
-  "dependencies": [],
   "criteria": [{"id": "output", "description": "Output matches", "required": true}],
-  "blockers": [],
   "next_step": "Compare the output"
 }
 ```
 
-Create requires `schema_version`, `id`, `title` and `objective`. Other shown
-fields are optional, with empty defaults. IDs use lowercase ASCII letters,
-digits, hyphens and underscores and start with a letter or digit. Use unique
-criterion IDs within each task and retain them when editing the same criteria.
-Dependencies name existing tasks. They must be acyclic and approved before work
-starts. Task commands return JSON. The list is sorted by ID. Project status shows
-task counts, next steps and blockers.
-
-An update file must include `schema_version: 1` and the fields you want to
-change. For example, use `{"schema_version":1,"status":"ready"}`. Omitted fields
-are preserved and supplied lists replace their earlier values. Changes to title,
-objective, scope, out-of-scope items, dependencies or criteria increment the
-revision. Changes to next step, blockers or status leave the revision unchanged.
-Approved tasks are immutable. Use a follow-up task for changes.
+IDs use lowercase letters, digits, hyphens, and underscores, and start with a
+letter or digit. Dependencies must already exist, must not cycle, and must be
+approved before a task enters `in progress`, `implemented`, `under review`,
+`approved`, or `rejected`.
 
 | From | Allowed destinations |
 |---|---|
@@ -147,12 +152,16 @@ Approved tasks are immutable. Use a follow-up task for changes.
 | in progress | implemented, blocked, deferred |
 | blocked | ready, in progress, deferred |
 | implemented | under review, in progress |
-| under review | approved or rejected through explicit review, in progress |
+| under review | approved or rejected through explicit review, or in progress |
 | rejected | in progress, deferred |
 | deferred | pending, ready |
 
-To append manually declared evidence through `task update`, submit a file
-like this separately from substantive fields.
+An update contains `schema_version` and the fields to change. Title, objective,
+scope, out-of-scope items, dependencies, and criteria increment the revision.
+Status, blockers, and next step do not. Approved tasks are immutable; open a
+follow-up task instead. `task update` cannot approve or reject.
+
+Manual evidence is submitted without those substantive fields:
 
 ```json
 {
@@ -163,58 +172,21 @@ like this separately from substantive fields.
 }
 ```
 
-Each entry must target the current revision and use `passed` or `failed`.
-Older evidence remains visible as history and cannot satisfy approval. The
-latest current-revision entry for each required criterion must pass before
-approval. Review commands apply only to tasks under review. Rejection
-requires a reason and is kept in the review history during rework. The
-reviewer label and manual evidence are declarations. SageDev does not
-authenticate reviewer identity or independently verify manual claims.
-Creating a task requires a local filesystem that supports hard links for
-atomic creation.
+The entry must target the current revision and use `passed` or `failed`.
+Manual evidence does not satisfy a criterion that has checks.
 
-
-## Generate a handoff
+## Verification
 
 ```sh
-sagedev --project demo handoff generate --format compact
-sagedev --project demo handoff generate --format detailed --output handoff.md
+python -m sagedev --project demo task show example
+python -m sagedev --project demo task verify example
+python -m sagedev --project demo task verify example --allow-commands
 ```
 
-Both formats summarize the project, constraints, approved decisions and task
-states. They prioritize next actions and blockers. Compact includes task IDs
-and evidence counts. Detailed adds scope, criteria, evidence outcomes, review
-history and relative record paths. Task groups and IDs have a stable order.
-Tasks with blockers or unapproved dependencies stay out of the suggested
-next actions.
-
-For example, a compact handoff might include the following.
-
-```markdown
-## Next actions
-
-- `example` — recorded next step: Compare the output
-
-## Current work and review
-
-- `example` — Check the output · in progress
-```
-
-Output is UTF-8 Markdown. The default is stdout. An explicit output path must
-name a new file outside `.sagedev` and use an existing parent directory.
-Relative paths are resolved from the current directory. File publication
-requires hard-link support. Handoffs leave local records unchanged.
-
-Review content before sharing. Evidence and approvals are declarations.
-Revision labels distinguish current from stale entries. They cannot establish
-freshness or authenticate a reviewer. Handoffs omit evidence notes and never
-run tests, inspect source files or scan for secrets.
-
-
-## Verify a task
-
-A criterion can include a nonempty list of checks. Omit checks for manual
-assessment. For example, use this criterion in the task's `criteria` array.
+Checks are optional. A file or configuration check can look like this. The
+command below is a shape, not a path that exists on every computer. Replace
+the executable with a trusted absolute path and inspect `task show` before
+using `--allow-commands`.
 
 ```json
 {
@@ -223,111 +195,82 @@ assessment. For example, use this criterion in the task's `criteria` array.
   "required": true,
   "checks": [
     {"id": "readme", "type": "file", "path": "README.md"},
-    {"id": "mode", "type": "config", "path": "settings.json",
-     "keys": ["build", "offline"], "expected": true},
-    {"id": "smoke", "type": "command", "cwd": ".",
-     "argv": ["C:/Python311/python.exe", "-I", "-c", "print(42)"], "timeout": 30}
+    {"id": "mode", "type": "config", "path": "settings.json", "keys": ["build", "offline"], "expected": true},
+    {"id": "smoke", "type": "command", "cwd": ".", "argv": ["C:/path/to/python.exe", "-c", "print(42)"], "timeout": 30}
   ]
 }
 ```
 
-Check IDs follow the task ID rules and are unique across the task. Files and
-working directories use project-relative paths with forward slashes. File
-checks require a regular file. Configuration checks read up to 1 MiB of UTF-8
-JSON and follow an explicit sequence of object keys. The expected value is
-a JSON scalar with an exact type match, including integer versus float and
-boolean. Avoid sensitive data in definitions. The task stores expected values
-and command arguments in clear text.
+Paths are project-relative and use forward slashes. Configuration checks read
+at most 1 MiB of UTF-8 JSON and compare a scalar with exact JSON types.
+Command checks reject shells and Windows batch files, disable shell parsing,
+close stdin, and forward only `SystemRoot` and `WINDIR` when those variables
+exist. The default timeout is 30 seconds and the maximum is 300. Output byte
+counts are capped at 16 KiB per stream. Raw output is discarded. A timeout
+stops the direct child only. Descendant processes can continue. There is no
+sandbox.
+
+Exit 0 means required criteria passed. Exit 5 means a command was skipped
+because `--allow-commands` was omitted, and it takes precedence over exit 1.
+Exit 1 means a required criterion did not pass. Verification does not change
+task status. Approved tasks are not modified.
+
+## Handoffs and reports
 
 ```sh
-sagedev --project demo task show example
-sagedev --project demo task verify example
-sagedev --project demo task verify example --allow-commands
+python -m sagedev --project demo handoff generate --format compact
+python -m sagedev --project demo handoff generate --format detailed --output handoff.md
+python -m sagedev --project demo report generate --type progress --format markdown
+python -m sagedev --project demo report generate --type verification --task example --format json
+python -m sagedev --project demo report generate --type release --format markdown --output release.md
 ```
 
-Inspect every argv, executable and working directory in `task show` before
-authorizing. Supply a trusted absolute local executable path for your system.
-SageDev skips PATH and current-directory executable searches. It rejects
-explicit shell launchers and Windows batch files. The flag permits the
-selected task's commands only for that invocation. Commands use argument
-arrays with shell processing disabled and stdin closed to interactive input.
-Only SystemRoot and WINDIR are forwarded when present. Programs may still
-load local code, read files, access the network and spawn descendants.
-**There is no sandbox.** Treat every command and its inputs as trusted code.
-Do not authorize commands from an unreviewed project.
+Handoff formats are `compact` and `detailed`. Report types are
+`implementation`, `verification`, `progress`, `issues`, `release`, and
+`handoff`. Formats are `markdown` and `json`. `implementation` and
+`verification` require `--task`. The other types reject `--task`.
 
-The default timeout is 30 seconds. A positive timeout up to 300 seconds is
-accepted. Timeout handling kills and reaps the direct child. Descendants may
-survive. Stdout and stderr are drained separately, with byte counts capped
-at 16 KiB per stream and truncation flags. Raw output is discarded. Programs
-can still write sensitive data directly elsewhere.
+These views do not run checks, approve work, or establish freshness. A release
+report states that release readiness is unestablished. Review the text before
+sharing it.
 
-Results are JSON on stdout for success or stderr for nonzero verification
-results. Exit 5 takes precedence when a command was skipped for missing
-authorization. Otherwise exit 1 indicates unsatisfied required criteria,
-and 0 indicates all required criteria passed. Other errors use 2 for invalid
-input, 3 for missing records, 4 for conflicts and 6 for storage errors.
+## Exit codes
 
-Each verification appends automated evidence to the selected mutable task.
-Every configured check on a required criterion must have a current passing
-result for approval. The latest result for each check supersedes older ones.
-Manual declarations apply only to criteria without checks. Missing manual
-evidence is unverified. Approval stays explicit. Verification never changes
-task status. Approved records are immutable.
+| Code | Meaning |
+|---|---|
+| 0 | Success, including verification when required criteria pass |
+| 1 | Verification finished with a required criterion not passing |
+| 2 | Invalid input |
+| 3 | Missing project or record |
+| 4 | Conflict, including an existing destination or an illegal transition |
+| 5 | Command authorization was required and not granted |
+| 6 | Storage failure, including an unsafe link |
 
-Revision changes invalidate prior results. SageDev also checks file or
-executable metadata and available local Git HEAD information before approval.
-It reads ordinary local Git refs when available. Worktrees with external Git
-metadata may lack a commit ID. This is a best-effort freshness check. It cannot
-establish the state of every command input, detect all changes or authenticate
-local records. Rerun checks after relevant changes.
+Errors go to stderr. Verification JSON for a nonzero result also goes to stderr.
 
+## Limitations
 
-## Generate a report
+- Records are not authenticated. A reviewer name is text stored in a file.
+- One writer should update a project at a time. Concurrent hostile changes are
+  outside the checks.
+- Authorized commands are trusted code. SageDev does not contain their
+  descendant processes.
+- Evidence can be stale after a revision or a metadata change. A passing result
+  is not a proof of current correctness or security.
+- Reports and handoffs can repeat sensitive project text.
+- Each JSON record and input is limited to 8 MiB. A larger write fails before
+  replacing the existing record. Windows paths must use local drives.
+- The specification selects the MIT license, subject to a founder-confirmed
+  copyright holder. No `LICENSE` file is shipped until that holder is
+  designated. See [CHANGELOG.md](CHANGELOG.md).
 
-```powershell
-sagedev --project demo report generate --type implementation --task example --format markdown
-sagedev --project demo report generate --type verification --task example --format json
-sagedev --project demo report generate --type progress --format json --output progress.json
-```
+## Development
 
-| Type | Selection | Contents |
-|---|---|---|
-| implementation | One task, required | Scope, planned work, evidence and review history |
-| verification | One task, required | Configured checks, recorded evidence states and approval eligibility |
-| progress | Whole project | Lifecycle counts, dependencies, blockers and next actions |
-| issues | Whole project | Recorded blockers and rejections, plus derived dependency and evidence issues |
-| release | Whole project | Approved and unapproved work, evidence summary and known issues |
-| handoff | Whole project | Context, decisions, detailed task records and next actions |
-
-Project-wide reports reject `--task`. JSON includes `schema_version` (1),
-`report_type`, `project`, `data`, `review_before_sharing` and `limitations`.
-Markdown presents the same fields for reading. Missing optional facts use
-null in JSON. An empty project has zero tasks and a null approved proportion.
-Evidence state describes the latest applicable entry. The history preserves
-recorded outcomes and revisions separately.
-
-Reports go to stdout by default. `--output` writes a new UTF-8 file with the
-same export protections as handoffs. Review reports before sharing. Evidence
-notes, configured arguments and configuration values, and raw command output
-are omitted. Project records can still contain private information.
-Report generation does not authenticate claims, rerun checks, change local
-records or establish evidence freshness. Release readiness remains unestablished
-and publication requires separate authorization.
-
-For an integrated workflow, initialize a project, record context and decisions,
-define tasks and dependencies, and move implemented work through review.
-Inspect any configured commands with `task show` before explicitly authorizing
-trusted verification commands. Record an approval separately once the required
-criteria pass, then generate a handoff and progress or verification report.
-A report cannot authorize a command or grant approval.
-
-
-### Local storage limits
-
-Each JSON input and saved record is limited to 8 MiB of UTF-8 data. A write
-that would exceed the limit fails before replacing the existing record.
-The verifier's separate configuration read limit is 1 MiB. Windows paths
-must use local drives. Use a trusted project directory and a single writer.
-Path checks cannot protect against concurrent hostile filesystem changes.
-Review local history and generated content before sharing.
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the local test install.
+[SECURITY.md](SECURITY.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) describe
+hazards and contributor conduct. The workflow at
+[.github/workflows/qa.yml](.github/workflows/qa.yml) builds and tests on
+Windows, Linux, and macOS for Python 3.11 and 3.14. It is configuration only
+until it has been executed. It upgrades pip to 26.2 or newer before building,
+because local pip 26.1.1 is affected by published installer advisories. Pip is
+not a SageDev runtime dependency.

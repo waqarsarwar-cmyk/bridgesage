@@ -1,0 +1,25 @@
+name: Bug report
+description: Report a defect in the local SageDev CLI
+title: "bug: "
+body:
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What happened
+      description: Describe the command, the expected result, and the actual result. Do not paste secrets or private project records.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SageDev version
+      placeholder: sagedev 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and Python version
+      description: Name only versions you actually ran.
+    validations:
+      required: true
