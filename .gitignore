@@ -7,6 +7,8 @@ __pycache__/
 .pytest_cache/
 build/
 dist/
+.bridgesage/
+.bridgesage-init-*/
 .sagedev/
 .sagedev-init-*/
 .env

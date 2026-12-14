@@ -9,7 +9,7 @@ import pytest
 
 def _run(root, *args, code=0):
     binary = os.environ.get("SAGEDEV_INTEGRATION_EXECUTABLE")
-    argv = [binary] if binary else [sys.executable, "-m", "sagedev"]
+    argv = [binary] if binary else [sys.executable, "-m", "bridgesage"]
     result = subprocess.run([*argv, "--project", str(root), *args], cwd=root.parent,
                             capture_output=True, encoding="utf-8", timeout=20)
     assert result.returncode == code, result.stderr
@@ -77,7 +77,7 @@ def test_end_to_end_reports(tmp_path):
     _run(root, *verify, "--allow-commands", code=4)
     for format in ("compact", "detailed"):
         assert "Keep data local" in _run(root, "handoff", "generate", "--format", format)
-    before = {p: p.read_bytes() for p in (root / ".sagedev").rglob("*.json")}
+    before = {p: p.read_bytes() for p in (root / ".bridgesage").rglob("*.json")}
     for kind in ("implementation", "verification", "progress", "issues", "release", "handoff"):
         selection = ("--task", "work") if kind in ("implementation", "verification") else ()
         for format in ("markdown", "json"):
@@ -98,7 +98,7 @@ def test_end_to_end_reports(tmp_path):
     _run(root, *args, code=4)
     assert output.read_bytes() == saved
     assert sentinel.read_text() == "run\nrun\n"
-    assert {p: p.read_bytes() for p in (root / ".sagedev").rglob("*.json")} == before
+    assert {p: p.read_bytes() for p in (root / ".bridgesage").rglob("*.json")} == before
 
 
 def test_report_failures(tmp_path):
@@ -114,8 +114,8 @@ def test_report_failures(tmp_path):
     _run(root, "report", "generate", "--type", "implementation", "--format", "json",
          "--task", "missing", code=3)
     _run(root, *args, "--output", "../escape.json", code=2)
-    _run(root, *args, "--output", "project/.sagedev/report.json", code=2)
-    data = root / ".sagedev/context.json"
+    _run(root, *args, "--output", "project/.bridgesage/report.json", code=2)
+    data = root / ".bridgesage/context.json"
     original = json.loads(data.read_bytes())
     data.write_text(json.dumps(dict(original, schema_version=2)), encoding="utf-8")
     _run(root, *args, code=6)

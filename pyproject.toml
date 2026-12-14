@@ -3,9 +3,9 @@ requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "sagedev"
+name = "bridgesage"
 version = "0.1.0"
-description = "Local project records for software development"
+description = "Open-source toolkit for reliable AI-assisted software development."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -18,7 +18,7 @@ dependencies = []
 test = ["pytest>=8"]
 
 [project.scripts]
-sagedev = "sagedev.cli:main"
+bridgesage = "bridgesage.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

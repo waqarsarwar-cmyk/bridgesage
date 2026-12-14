@@ -2,9 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from sagedev.application import initialize
-from sagedev.context import get_context, update_context
-from sagedev.errors import StorageError
+from bridgesage.application import initialize
+from bridgesage.context import get_context, update_context
+from bridgesage.errors import StorageError
 
 
 def test_context_retrieval(tmp_path):
@@ -17,7 +17,7 @@ def test_context_retrieval(tmp_path):
 
 def test_failed_replacement_preserves_context(tmp_path, monkeypatch):
     initialize(tmp_path, "Demo")
-    record = tmp_path / ".sagedev/context.json"
+    record = tmp_path / ".bridgesage/context.json"
     before = record.read_bytes()
 
     def refuse_replace(self, target):
@@ -27,4 +27,4 @@ def test_failed_replacement_preserves_context(tmp_path, monkeypatch):
     with pytest.raises(StorageError):
         update_context(tmp_path, {"schema_version": 1, "status": "Ready"})
     assert record.read_bytes() == before
-    assert not list(record.parent.glob(".sagedev-init-*"))
+    assert not list(record.parent.glob(".bridgesage-init-*"))

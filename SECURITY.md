@@ -1,12 +1,12 @@
 # Security
 
-SageDev stores project records on the local computer and can run commands that
+BridgeSage stores project records on the local computer and can run commands that
 a person explicitly authorizes. It is not a sandbox, an identity system, or a
 vulnerability scanner.
 
 ## Known limitations
 
-- Approval records store a reviewer label. SageDev does not authenticate that
+- Approval records store a reviewer label. BridgeSage does not authenticate that
   person.
 - Manual evidence is a declaration. It does not prove the criterion was met.
 - Storage assumes one writer. Checks cannot defeat a hostile process that

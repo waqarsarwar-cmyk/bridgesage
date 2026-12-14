@@ -50,7 +50,7 @@ def _workspace(root: Path) -> Path:
         _check_directory(root)
     except FileNotFoundError as exc:
         raise MissingProject("project directory does not exist") from exc
-    return root / ".sagedev"
+    return root / ".bridgesage"
 
 
 def _write(path: Path, record: Record) -> None:
@@ -82,10 +82,10 @@ def create_workspace(root: Path, project: Project, context: Context) -> None:
         except FileNotFoundError:
             pass
         else:
-            raise Conflict(".sagedev already exists, nothing overwritten")
+            raise Conflict(".bridgesage already exists, nothing overwritten")
 
-        with TemporaryDirectory(dir=target.parent, prefix=".sagedev-init-") as tmp:
-            staged = Path(tmp) / ".sagedev"
+        with TemporaryDirectory(dir=target.parent, prefix=".bridgesage-init-") as tmp:
+            staged = Path(tmp) / ".bridgesage"
             staged.mkdir(mode=0o700)
             for folder in ("tasks", "decisions", "reports", "handoffs"):
                 (staged / folder).mkdir()
@@ -134,7 +134,7 @@ def _read(path: Path, model: type[StoredRecord]) -> StoredRecord:
 def _record_directory(root: Path, *, collection: str = "") -> Path:
     directory = _workspace(root)
     if not stat.S_ISDIR(_check_link(directory)):
-        raise StorageError("expected a .sagedev directory")
+        raise StorageError("expected a .bridgesage directory")
     if collection:
         directory /= collection
         if not stat.S_ISDIR(_check_link(directory)):
@@ -149,7 +149,7 @@ def load_record(root: Path, model: type[StoredRecord]) -> StoredRecord:
         directory = _record_directory(root)
         return _read(directory / filename, model)
     except FileNotFoundError as exc:
-        raise MissingProject(f"missing .sagedev/{filename}") from exc
+        raise MissingProject(f"missing .bridgesage/{filename}") from exc
     except OSError as exc:
         raise StorageError(f"could not read {filename}") from exc
 
@@ -167,7 +167,7 @@ def read_input(path: Path) -> dict:
 
 def _publish(path: Path, content: str, *, replace: bool = False) -> None:
     try:
-        with TemporaryDirectory(dir=path.parent, prefix=".sagedev-init-") as tmp:
+        with TemporaryDirectory(dir=path.parent, prefix=".bridgesage-init-") as tmp:
             staged = Path(tmp) / "record"
             _write_text(staged, content)
             if replace:
@@ -238,12 +238,12 @@ def _load_collection(
 
 def write_export(path: Path, content: str) -> None:
     path = _absolute(path)
-    if any(part.casefold() == ".sagedev" for part in path.parts):
-        raise InvalidInput("export outside .sagedev")
+    if any(part.casefold() == ".bridgesage" for part in path.parts):
+        raise InvalidInput("export outside .bridgesage")
     try:
         _check_directory(path.parent)
-        if any(part.casefold() == ".sagedev" for part in path.parent.resolve().parts):
-            raise InvalidInput("export outside .sagedev")
+        if any(part.casefold() == ".bridgesage" for part in path.parent.resolve().parts):
+            raise InvalidInput("export outside .bridgesage")
         try:
             _check_link(path)
         except FileNotFoundError:

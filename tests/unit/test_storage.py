@@ -3,11 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from sagedev.application import initialize
-from sagedev.cli import main
-from sagedev.errors import InvalidInput, MissingProject, StorageError
-from sagedev.models import Context, Project
-from sagedev.storage import load_record
+from bridgesage.application import initialize
+from bridgesage.cli import main
+from bridgesage.errors import InvalidInput, MissingProject, StorageError
+from bridgesage.models import Context, Project
+from bridgesage.storage import load_record
 
 
 def test_roundtrip(tmp_path):
@@ -34,7 +34,7 @@ def test_bad_name(tmp_path, name):
 ])
 def test_corrupt_context(tmp_path, change):
     initialize(tmp_path, "Example")
-    path = tmp_path / ".sagedev/context.json"
+    path = tmp_path / ".bridgesage/context.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     if change == {}:
         del data["schema_version"]
@@ -49,7 +49,7 @@ def test_corrupt_context(tmp_path, change):
 
 def test_duplicate_schema(tmp_path):
     initialize(tmp_path, "Example")
-    path = tmp_path / ".sagedev/project.json"
+    path = tmp_path / ".bridgesage/project.json"
     raw = path.read_text(encoding="utf-8")
     path.write_text('{"schema_version": 99,' + raw[1:], encoding="utf-8")
     with pytest.raises(StorageError):

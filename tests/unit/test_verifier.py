@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from sagedev import tasks, verifier
-from sagedev.application import initialize
-from sagedev.errors import Conflict, InvalidInput, StorageError
+from bridgesage import tasks, verifier
+from bridgesage.application import initialize
+from bridgesage.errors import Conflict, InvalidInput, StorageError
 
 
 def command(code="pass", **fields):
@@ -157,7 +157,7 @@ def test_revision_race(tmp_path, monkeypatch):
 
 def test_atomic_failure(tmp_path, monkeypatch):
     create(tmp_path, [command()])
-    path = tmp_path / ".sagedev/tasks/demo.json"
+    path = tmp_path / ".bridgesage/tasks/demo.json"
     before = path.read_bytes()
 
     def fail(*args):

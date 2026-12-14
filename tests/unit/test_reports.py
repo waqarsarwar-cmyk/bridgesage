@@ -3,9 +3,9 @@ import os
 
 import pytest
 
-from sagedev import reports
-from sagedev.application import initialize
-from sagedev.errors import InvalidInput, MissingProject
+from bridgesage import reports
+from bridgesage.application import initialize
+from bridgesage.errors import InvalidInput, MissingProject
 
 from test_handoff import populated  # Reuse the full lifecycle fixture.
 
@@ -88,10 +88,10 @@ def test_invalid_selection(tmp_path, kind, task):
 
 
 def test_publish_failure(tmp_path, monkeypatch, capsys):
-    from sagedev.cli import main
+    from bridgesage.cli import main
 
     initialize(tmp_path, "Demo")
-    record = tmp_path / ".sagedev/project.json"
+    record = tmp_path / ".bridgesage/project.json"
     before = record.read_bytes()
     output = tmp_path / "report.md"
 
@@ -102,5 +102,5 @@ def test_publish_failure(tmp_path, monkeypatch, capsys):
     assert main(["--project", str(tmp_path), "report", "generate", "--type", "progress",
                  "--format", "markdown", "--output", str(output)]) == 6
     assert "could not write" in capsys.readouterr().err
-    assert not output.exists() and not list(tmp_path.glob(".sagedev-init-*"))
+    assert not output.exists() and not list(tmp_path.glob(".bridgesage-init-*"))
     assert record.read_bytes() == before

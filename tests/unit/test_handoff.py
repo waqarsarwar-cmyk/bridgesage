@@ -2,8 +2,8 @@ from dataclasses import replace
 
 import pytest
 
-from sagedev import context, handoff, tasks
-from sagedev.application import initialize
+from bridgesage import context, handoff, tasks
+from bridgesage.application import initialize
 
 
 def test_empty_project(tmp_path):
@@ -14,7 +14,7 @@ def test_empty_project(tmp_path):
         assert f"# Empty — {format} handoff" in rendered
         assert "No recorded next action" in rendered
         assert "None recorded." in rendered
-        assert ".sagedev/context.json" in rendered
+        assert ".bridgesage/context.json" in rendered
         assert "Review before sharing" in rendered
         assert str(tmp_path) not in rendered
 
@@ -89,7 +89,7 @@ def test_populated_formats(populated):
         assert "PRIVATE RAW OUTPUT" not in rendered
     for value in ("Scoped work", "Out of scope item", "current revision 2", "stale revision 1",
                   "missing current evidence", "Manual declaration", "Rework detail",
-                  ".sagedev/tasks/rejected.json"):
+                  ".bridgesage/tasks/rejected.json"):
         assert value in detail
     assert compact == handoff.render_handoff(snapshot, "compact")
 

@@ -73,7 +73,7 @@ def _task_lines(task: Task, approved: set[str], detailed: bool) -> list[str]:
         return lines
 
     lines.extend([
-        f"  - Record: `.sagedev/tasks/{task.id}.json` · revision {task.revision}",
+        f"  - Record: `.bridgesage/tasks/{task.id}.json` · revision {task.revision}",
         f"  - Objective: {_text(task.objective)}",
         "  - Scope: " + ("; ".join(map(_text, task.scope)) or "None recorded"),
         "  - Out of scope: " + ("; ".join(map(_text, task.out_of_scope)) or "None recorded"),
@@ -153,14 +153,14 @@ def render_handoff(snapshot: HandoffSnapshot, format: str) -> str:
     for decision in decisions:
         lines.append(f"- {_text(decision.text)} — rationale: {_text(decision.rationale)}")
         if detailed:
-            lines.append(f"  - Record: `.sagedev/decisions/{decision.id}.json`")
+            lines.append(f"  - Record: `.bridgesage/decisions/{decision.id}.json`")
             lines.append(f"  - Decision date: {_text(decision.date)}")
             lines.append(f"  - Declared approval by {_text(decision.approval['reviewer'])} "
                          f"· revision {decision.approval['revision']} · {_text(decision.approval['time'])}")
             lines.append(f"  - Approval rationale: {_text(decision.approval['rationale'])}")
 
-    lines.extend(["", "## Record references", "", "- `.sagedev/project.json` and `.sagedev/context.json`",
-                  "- `.sagedev/tasks/<id>.json` and `.sagedev/decisions/<id>.json`"])
+    lines.extend(["", "## Record references", "", "- `.bridgesage/project.json` and `.bridgesage/context.json`",
+                  "- `.bridgesage/tasks/<id>.json` and `.bridgesage/decisions/<id>.json`"])
     if not detailed:
         lines.extend(["", "Compact view summarizes tasks and evidence. Use the detailed format "
                       "or the local records for scope, criteria and review history."])

@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a defect in the local SageDev CLI
+description: Report a defect in the local BridgeSage CLI
 title: "bug: "
 body:
   - type: textarea
@@ -12,8 +12,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: SageDev version
-      placeholder: sagedev 0.1.0
+      label: BridgeSage version
+      placeholder: bridgesage 0.1.0
     validations:
       required: true
   - type: input

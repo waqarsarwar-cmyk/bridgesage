@@ -1,14 +1,19 @@
-# SageDev OSS
+# BridgeSage OSS
 
-SageDev is a local command-line tool for keeping software project records next
+Open-source toolkit for reliable AI-assisted software development.
+
+BridgeSage is a local command-line tool for keeping software project records next
 to the code. It tracks context, decisions, tasks, checks, approvals, handoffs,
-and reports in a `.sagedev` directory. It does not require an account, a
+and reports in a `.bridgesage` directory. It does not require an account, a
 network connection, or an AI subscription.
 
-Version 0.1.0 is not published. Python 3.11 or newer is required. The
-implementation baseline was tested on Windows with Python 3.14.5. Python 3.11,
-Linux, macOS, and GitHub Actions have not been executed, so this README does
-not claim that those environments pass.
+The Python package and the CLI command are `bridgesage`. Version 0.1.0 is not
+published, and no Git remote is configured. The intended GitHub repository is
+<https://github.com/waqarsarwar-cmyk/bridgesage>. The preferred domain is
+bridgesage.dev. Ownership of that domain is not confirmed. Python 3.11 or
+newer is required. The implementation baseline was tested on Windows with
+Python 3.14.5. Python 3.11, Linux, macOS, and GitHub Actions have not been
+executed, so this README does not claim that those environments pass.
 
 ## The problem
 
@@ -19,7 +24,7 @@ between a claim and evidence.
 
 ## The approach
 
-SageDev stores UTF-8 JSON records in the project tree and prints derived
+BridgeSage stores UTF-8 JSON records in the project tree and prints derived
 Markdown or JSON views. Five modules share one storage layer:
 
 | Module | What it does |
@@ -41,11 +46,11 @@ From a checkout:
 
 ```sh
 python -m pip install -e ".[test]"
-python -m sagedev --help
-python -m sagedev --version
+python -m bridgesage --help
+python -m bridgesage --version
 ```
 
-The `sagedev` command is equivalent to `python -m sagedev`. The test extra
+The `bridgesage` command is equivalent to `python -m bridgesage`. The test extra
 installs pytest. Runtime dependencies are empty. There is no published package
 index entry yet. An offline reinstall, when setuptools is already installed,
 needs `--no-build-isolation`. An isolated build cannot see that installed copy
@@ -55,11 +60,11 @@ Create a project in an existing directory that is not reached through a
 symlink, junction, or parent-directory escape:
 
 ```sh
-python -m sagedev --project demo init --name "Demo"
+python -m bridgesage --project demo init --name "Demo"
 ```
 
 `--project` comes before the command. The default project is the current
-directory. Initialization writes schema 1 records under `.sagedev/` and does
+directory. Initialization writes schema 1 records under `.bridgesage/` and does
 not replace an existing workspace.
 
 ## Quick start
@@ -73,12 +78,12 @@ executed in an isolated temporary directory during documentation verification.
 ## Context
 
 ```sh
-python -m sagedev --project demo status
-python -m sagedev --project demo context show
-python -m sagedev --project demo context update --file context-update.json
-python -m sagedev --project demo context decision add --file decision.json
-python -m sagedev --project demo context export --format markdown
-python -m sagedev --project demo context export --format json --output context-export.json
+python -m bridgesage --project demo status
+python -m bridgesage --project demo context show
+python -m bridgesage --project demo context update --file context-update.json
+python -m bridgesage --project demo context decision add --file decision.json
+python -m bridgesage --project demo context export --format markdown
+python -m bridgesage --project demo context export --format json --output context-export.json
 ```
 
 An update is a UTF-8 JSON object with `schema_version` 1. Include any of
@@ -111,17 +116,17 @@ label, not an authenticated identity.
 }
 ```
 
-Exports default to stdout. `--output` must be a new file outside `.sagedev`.
+Exports default to stdout. `--output` must be a new file outside `.bridgesage`.
 
 ## Tasks
 
 ```sh
-python -m sagedev --project demo task create --file task.json
-python -m sagedev --project demo task list --status pending
-python -m sagedev --project demo task show example
-python -m sagedev --project demo task update example --file patch.json
-python -m sagedev --project demo task approve example --by "Reviewer"
-python -m sagedev --project demo task reject example --by "Reviewer" --reason "Rework required"
+python -m bridgesage --project demo task create --file task.json
+python -m bridgesage --project demo task list --status pending
+python -m bridgesage --project demo task show example
+python -m bridgesage --project demo task update example --file patch.json
+python -m bridgesage --project demo task approve example --by "Reviewer"
+python -m bridgesage --project demo task reject example --by "Reviewer" --reason "Rework required"
 ```
 
 New tasks start at `pending`, revision 1. Create requires `schema_version`,
@@ -178,9 +183,9 @@ Manual evidence does not satisfy a criterion that has checks.
 ## Verification
 
 ```sh
-python -m sagedev --project demo task show example
-python -m sagedev --project demo task verify example
-python -m sagedev --project demo task verify example --allow-commands
+python -m bridgesage --project demo task show example
+python -m bridgesage --project demo task verify example
+python -m bridgesage --project demo task verify example --allow-commands
 ```
 
 Checks are optional. A file or configuration check can look like this. The
@@ -218,11 +223,11 @@ task status. Approved tasks are not modified.
 ## Handoffs and reports
 
 ```sh
-python -m sagedev --project demo handoff generate --format compact
-python -m sagedev --project demo handoff generate --format detailed --output handoff.md
-python -m sagedev --project demo report generate --type progress --format markdown
-python -m sagedev --project demo report generate --type verification --task example --format json
-python -m sagedev --project demo report generate --type release --format markdown --output release.md
+python -m bridgesage --project demo handoff generate --format compact
+python -m bridgesage --project demo handoff generate --format detailed --output handoff.md
+python -m bridgesage --project demo report generate --type progress --format markdown
+python -m bridgesage --project demo report generate --type verification --task example --format json
+python -m bridgesage --project demo report generate --type release --format markdown --output release.md
 ```
 
 Handoff formats are `compact` and `detailed`. Report types are
@@ -253,7 +258,7 @@ Errors go to stderr. Verification JSON for a nonzero result also goes to stderr.
 - Records are not authenticated. A reviewer name is text stored in a file.
 - One writer should update a project at a time. Concurrent hostile changes are
   outside the checks.
-- Authorized commands are trusted code. SageDev does not contain their
+- Authorized commands are trusted code. BridgeSage does not contain their
   descendant processes.
 - Evidence can be stale after a revision or a metadata change. A passing result
   is not a proof of current correctness or security.
@@ -263,7 +268,7 @@ Errors go to stderr. Verification JSON for a nonzero result also goes to stderr.
 
 ## License
 
-SageDev is released under the MIT License. Copyright (c) 2026 Waqar Sarwar.
+BridgeSage is released under the MIT License. Copyright (c) 2026 Waqar Sarwar.
 The public maintainer is Waqar Sarwar. See [LICENSE](LICENSE).
 
 ## Development
@@ -275,4 +280,4 @@ hazards and contributor conduct. The workflow at
 Windows, Linux, and macOS for Python 3.11 and 3.14. It is configuration only
 until it has been executed. It upgrades pip to 26.2 or newer before building,
 because local pip 26.1.1 is affected by published installer advisories. Pip is
-not a SageDev runtime dependency.
+not a BridgeSage runtime dependency.

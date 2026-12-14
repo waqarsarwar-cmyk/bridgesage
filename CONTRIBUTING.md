@@ -1,6 +1,6 @@
 # Contributing
 
-SageDev is a local Python CLI. Contributions should stay inside the current
+BridgeSage is a local Python CLI. Contributions should stay inside the current
 v0.1.0 scope: local records, explicit checks, and readable documentation.
 Do not add network services, accounts, telemetry, or a required AI integration.
 The license is the MIT License. Copyright (c) 2026 Waqar Sarwar. The public
@@ -18,7 +18,7 @@ python -m venv .venv
 # POSIX: source .venv/bin/activate
 python -m pip install -e ".[test]"
 python -m pytest -q
-python -m sagedev --help
+python -m bridgesage --help
 ```
 
 The optional `test` extra installs pytest. The installed command has no
@@ -32,7 +32,7 @@ Do not point tests or examples at private projects or real credentials.
 
 ## What not to commit
 
-Do not commit `.sagedev/`, virtual environments, `.env` files, credentials, or
+Do not commit `.bridgesage/` or a former `.sagedev/` directory, virtual environments, `.env` files, credentials, or
 private keys. Those paths are listed in `.gitignore`. Generated handoffs and
 reports can contain project text; review them before adding them to a commit.
 

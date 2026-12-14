@@ -1,16 +1,16 @@
-# Using SageDev with different agents
+# Using BridgeSage with different agents
 
-SageDev is a local command-line program. It does not call an AI service, does
+BridgeSage is a local command-line program. It does not call an AI service, does
 not require an AI subscription, and does not include a provider integration.
 A person can use every command without an agent.
 
 Codex and Cursor are separate editing tools. Either one can change the project
-and run `sagedev`. SageDev does not detect which tool is running, and it does
+and run `bridgesage`. BridgeSage does not detect which tool is running, and it does
 not grant either tool permission to approve work or execute commands.
 
 ## What to carry between sessions
 
-Project memory lives in `.sagedev/` inside the project directory. A handoff is
+Project memory lives in `.bridgesage/` inside the project directory. A handoff is
 a derived summary. It is not a new record of approval.
 
 Before ending a session:
@@ -24,7 +24,7 @@ Before ending a session:
 
 When another person, Codex, or Cursor continues:
 
-1. Read the handoff, `sagedev status`, and `task show` for the active task.
+1. Read the handoff, `bridgesage status`, and `task show` for the active task.
 2. Treat reviewer labels and manual evidence as declarations. They are not
    authenticated identities.
 3. Repeat verification after relevant files change. Older evidence can be stale.
@@ -33,8 +33,8 @@ When another person, Codex, or Cursor continues:
 
 ## Switching tools
 
-Use the same checkout and the same `.sagedev` directory. Do not keep a second
-project record in a chat transcript and expect SageDev to import it. If two
+Use the same checkout and the same `.bridgesage` directory. Do not keep a second
+project record in a chat transcript and expect BridgeSage to import it. If two
 writers update the project at once, the single-writer storage rules do not
 make that safe.
 

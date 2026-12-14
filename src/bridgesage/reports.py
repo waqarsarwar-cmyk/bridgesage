@@ -32,7 +32,7 @@ class Report:
 
 
 def _reference(task: Task) -> str:
-    return f".sagedev/tasks/{task.id}.json"
+    return f".bridgesage/tasks/{task.id}.json"
 
 
 def _summary(task: Task, approved: set[str]) -> dict:
@@ -137,7 +137,7 @@ def _context(snapshot: handoff.HandoffSnapshot) -> dict:
     ctx = snapshot.context.context
     return {"status": ctx.status, "objectives": list(ctx.objectives),
             "requirements": list(ctx.requirements), "constraints": list(ctx.constraints),
-            "record": ".sagedev/context.json"}
+            "record": ".bridgesage/context.json"}
 
 
 def _project_data(snapshot: handoff.HandoffSnapshot, records: list[Task], kind: str) -> dict:
@@ -168,7 +168,7 @@ def _project_data(snapshot: handoff.HandoffSnapshot, records: list[Task], kind: 
     return {
         "context": _context(snapshot),
         "decisions": [{
-            **asdict(decision), "record": f".sagedev/decisions/{decision.id}.json",
+            **asdict(decision), "record": f".bridgesage/decisions/{decision.id}.json",
         } for decision in sorted(snapshot.context.decisions, key=lambda item: item.id)],
         "tasks": [_details(task, approved) for task in records], "next_actions": next_actions,
     }
@@ -202,7 +202,7 @@ def collect_report(root: Path, report_type: str, task_id: str | None = None) -> 
         data = {"task": details, "next_actions": handoff.next_actions([task], approved)}
     return Report(report_type, {
         "id": project.id, "name": project.name, "description": project.description,
-        "status": snapshot.context.context.status, "record": ".sagedev/project.json",
+        "status": snapshot.context.context.status, "record": ".bridgesage/project.json",
     }, data)
 
 

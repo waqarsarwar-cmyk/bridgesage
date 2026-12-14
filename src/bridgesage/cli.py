@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import context, handoff, reports, storage, tasks, verifier
 from .application import initialize
-from .errors import InvalidInput, SageDevError
+from .errors import InvalidInput, BridgeSageError
 from .models import TASK_STATUSES
 
 
@@ -38,13 +38,13 @@ def _task_arguments(commands: argparse._SubParsersAction) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="sagedev", description="Manage local SageDev project records.", allow_abbrev=False
+        prog="bridgesage", description="Manage local BridgeSage project records.", allow_abbrev=False
     )
-    parser.add_argument("--version", action="version", version=f"sagedev {version('sagedev')}")
+    parser.add_argument("--version", action="version", version=f"bridgesage {version('bridgesage')}")
     parser.add_argument("--project", default=".", metavar="PATH",
                         help="existing project directory (default: current directory)")
     commands = parser.add_subparsers(dest="command", required=True)
-    init = commands.add_parser("init", help="initialize .sagedev", allow_abbrev=False)
+    init = commands.add_parser("init", help="initialize .bridgesage", allow_abbrev=False)
     init.add_argument("--name", required=True, help="project name")
     commands.add_parser("status", help="show local project status")
     context_parser = commands.add_parser("context", help="manage local project context")
@@ -86,10 +86,10 @@ def main(argv: list[str] | None = None) -> int:
             return code
         _run(root, args)
     except (OSError, UnicodeError):
-        print("sagedev: could not write terminal output", file=sys.stderr)
+        print("bridgesage: could not write terminal output", file=sys.stderr)
         return 6
-    except SageDevError as exc:
-        print(f"sagedev: {exc}", file=sys.stderr)
+    except BridgeSageError as exc:
+        print(f"bridgesage: {exc}", file=sys.stderr)
         return exc.exit_code
     return 0
 
@@ -97,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
 def _run(root: Path, args: argparse.Namespace) -> None:
     if args.command == "init":
         initialize(root, args.name)
-        print("Initialized .sagedev")
+        print("Initialized .bridgesage")
     elif args.command == "status":
         project_status = context.format_status(*context.get_status(root))
         records = tasks.list_tasks(root)

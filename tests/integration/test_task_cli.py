@@ -78,7 +78,7 @@ def test_full_workflow(workspace):
     assert result["status"] == "approved" and result["approval"]["revision"] == 2
     assert result["evidence"][-1]["type"] == "manual"
     assert json.loads(run(root, "task", "show", "first")) == result
-    path = root / ".sagedev/tasks/first.json"
+    path = root / ".bridgesage/tasks/first.json"
     before = path.read_bytes()
     update(root, "first", code=4, title="Immutable")
     assert path.read_bytes() == before
@@ -96,7 +96,7 @@ def test_missing_invalid_and_corrupt_records(workspace):
     create(root, "first")
     (root / "patch.json").write_bytes(b"{")
     run(root, "task", "update", "first", "--file", "patch.json", code=2)
-    path = root / ".sagedev/tasks/first.json"
+    path = root / ".bridgesage/tasks/first.json"
     data = json.loads(path.read_bytes())
     data["schema_version"] = 2
     path.write_text(json.dumps(data), encoding="utf-8")
@@ -108,7 +108,7 @@ def test_missing_invalid_and_corrupt_records(workspace):
 
 def test_task_directory_link_refused(workspace):
     root = workspace
-    directory = root / ".sagedev/tasks"
+    directory = root / ".bridgesage/tasks"
     directory.rmdir()
     outside = root.parent / "outside"
     outside.mkdir()

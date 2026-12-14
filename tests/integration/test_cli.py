@@ -8,7 +8,7 @@ import pytest
 
 def run(root, *args, code=0):
     result = subprocess.run(
-        [sys.executable, "-m", "sagedev", *args], cwd=root,
+        [sys.executable, "-m", "bridgesage", *args], cwd=root,
         capture_output=True, encoding="utf-8", timeout=15,
     )
     assert result.returncode == code, result.stderr
@@ -19,9 +19,9 @@ def run(root, *args, code=0):
 
 def test_commands(tmp_path):
     assert "init" in run(tmp_path, "--help")
-    assert run(tmp_path, "--version").strip() == "sagedev 0.1.0"
+    assert run(tmp_path, "--version").strip() == "bridgesage 0.1.0"
     run(tmp_path, "init", "--name", "Demo")
-    base = tmp_path / ".sagedev"
+    base = tmp_path / ".bridgesage"
     assert {p.name for p in base.iterdir() if p.is_dir()} == {
         "tasks", "decisions", "reports", "handoffs"
     }
@@ -43,7 +43,7 @@ def test_invalid(tmp_path, args, code):
 
 
 def test_partial_state(tmp_path):
-    path = tmp_path / ".sagedev"
+    path = tmp_path / ".bridgesage"
     path.mkdir()
     (path / "project.json").write_bytes(b"{")
     run(tmp_path, "init", "--name", "X", code=4)
@@ -54,7 +54,7 @@ def test_partial_state(tmp_path):
 def test_link(tmp_path):
     target = tmp_path / "outside"
     target.mkdir()
-    link = tmp_path / ".sagedev"
+    link = tmp_path / ".bridgesage"
     if os.name == "nt":
         subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(link), str(target)],
                        check=True, timeout=10)

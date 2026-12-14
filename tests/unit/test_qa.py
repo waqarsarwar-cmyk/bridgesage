@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from sagedev import storage, tasks, verifier
-from sagedev.application import initialize
-from sagedev.errors import Conflict, InvalidInput, StorageError
-from sagedev.models import Context, validate_utc
+from bridgesage import storage, tasks, verifier
+from bridgesage.application import initialize
+from bridgesage.errors import Conflict, InvalidInput, StorageError
+from bridgesage.models import Context, validate_utc
 
 
 @pytest.mark.parametrize("value", ["2026-01-01\n00:00:00Z", "2026-01-01T12:34:00+00:60"])
@@ -21,7 +21,7 @@ def test_timestamp_rejects_invalid_or_non_utc(value):
 
 def test_json_read_and_write_limits(tmp_path):
     initialize(tmp_path, "QA")
-    path = tmp_path / ".sagedev/context.json"
+    path = tmp_path / ".bridgesage/context.json"
     before = path.read_bytes()
     data = json.loads(before)
     data["status"] = "a" * (8 * 1024 * 1024)
@@ -82,7 +82,7 @@ def test_inconsistent_automated_pass_rejected(tmp_path, change):
     tasks.create_task(tmp_path, dict(schema_version=1, id="qa", title="Check", objective="Check",
                       criteria=[dict(id="c", description="Check", required=True, checks=[check])]))
     assert verifier.verify_task(tmp_path, "qa", allow_commands=True)[0] == 0
-    path = tmp_path / ".sagedev/tasks/qa.json"
+    path = tmp_path / ".bridgesage/tasks/qa.json"
     record = json.loads(path.read_bytes())
     record["evidence"][0].update(change)
     path.write_text(json.dumps(record), encoding="utf-8")
@@ -93,7 +93,7 @@ def test_inconsistent_automated_pass_rejected(tmp_path, change):
 def test_missing_history_cannot_claim_approval(tmp_path):
     initialize(tmp_path, "QA")
     tasks.create_task(tmp_path, dict(schema_version=1, id="qa", title="Check", objective="Check"))
-    path = tmp_path / ".sagedev/tasks/qa.json"
+    path = tmp_path / ".bridgesage/tasks/qa.json"
     record = json.loads(path.read_bytes())
     record["review_history"] = [dict(reviewer="Fixture", time=record["created_at"],
                                      revision=1, decision="approved", rationale="")]

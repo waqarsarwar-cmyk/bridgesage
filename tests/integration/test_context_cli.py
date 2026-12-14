@@ -50,7 +50,7 @@ def test_updates_status_and_exports(workspace):
     assert json.loads(before) == snapshot
     run(root, *args, code=4)
     assert output.read_bytes() == before
-    run(root, *args[:-1], ".sagedev/extra.json", code=2)
+    run(root, *args[:-1], ".bridgesage/extra.json", code=2)
     run(root, *args[:-1], "../extra.json", code=2)
     run(root, *args[:-1], "missing/extra.json", code=6)
 
@@ -71,10 +71,10 @@ def test_approved_decision(workspace):
                     dict(data, schema_version=2), dict(data, approval={})):
         write(root / source, invalid)
         run(root, *args, code=2)
-    assert not list((root / ".sagedev/decisions").iterdir())
+    assert not list((root / ".bridgesage/decisions").iterdir())
     write(root / source, data)
     run(root, *args)
-    record = root / ".sagedev/decisions" / f"{data['id']}.json"
+    record = root / ".bridgesage/decisions" / f"{data['id']}.json"
     original = record.read_bytes()
     write(root / source, dict(data, rationale="Changed"))
     run(root, *args, code=4)
@@ -94,7 +94,7 @@ def test_approved_decision(workspace):
     '{"schema_version":1,"objectives":[7]}', '{"schema_version":1,"id":"override"}',
 ])
 def test_invalid_updates_preserve_records(workspace, raw):
-    record = workspace / ".sagedev/context.json"
+    record = workspace / ".bridgesage/context.json"
     original = record.read_bytes()
     (workspace / "patch.json").write_text(raw, encoding="utf-8")
     run(workspace, "context", "update", "--file", "patch.json", code=2)
@@ -102,7 +102,7 @@ def test_invalid_updates_preserve_records(workspace, raw):
 
 
 def test_missing_and_corrupt_project(workspace):
-    record = workspace / ".sagedev/project.json"
+    record = workspace / ".bridgesage/project.json"
     record.write_bytes(b"{")
     run(workspace, "context", "show", code=6)
     run(workspace, "status", code=6)

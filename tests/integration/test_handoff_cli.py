@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-from sagedev.cli import main
+from bridgesage.cli import main
 
 from test_cli import run
 
@@ -19,7 +19,7 @@ def workspace(tmp_path):
 
 def test_stdout_output_and_preservation(workspace):
     root = workspace
-    data = root / ".sagedev"
+    data = root / ".bridgesage"
     original = {p: p.read_bytes() for p in data.rglob("*.json")}
     args = ("--project", "project", "handoff", "generate", "--format", "compact")
     rendered = run(root.parent, *args)
@@ -43,7 +43,7 @@ def test_stdout_output_and_preservation(workspace):
     ("decisions/bad.json", "{", 6),
 ])
 def test_invalid_records(workspace, record, contents, code):
-    path = workspace / ".sagedev" / record
+    path = workspace / ".bridgesage" / record
     if contents is None:
         path.unlink()
     elif contents == "unsupported":
@@ -60,7 +60,7 @@ def test_unsafe_output_and_invalid_format(workspace):
     args = ("handoff", "generate", "--format", "compact", "--output")
     run(workspace, *args[:-2], "unknown", code=2)
     run(workspace, *args, "../out.md", code=2)
-    run(workspace, *args, ".sagedev/handoffs/out.md", code=2)
+    run(workspace, *args, ".bridgesage/handoffs/out.md", code=2)
     link = workspace / "link"
     outside = workspace.parent / "outside"
     outside.mkdir()
@@ -74,7 +74,7 @@ def test_unsafe_output_and_invalid_format(workspace):
 
 
 def test_publish_failure(workspace, monkeypatch, capsys):
-    record = workspace / ".sagedev/context.json"
+    record = workspace / ".bridgesage/context.json"
     original = record.read_bytes()
     output = workspace / "out.md"
 
@@ -87,5 +87,5 @@ def test_publish_failure(workspace, monkeypatch, capsys):
     assert code == 6
     captured = capsys.readouterr()
     assert "could not write" in captured.err and not captured.out
-    assert not output.exists() and not list(workspace.glob(".sagedev-init-*"))
+    assert not output.exists() and not list(workspace.glob(".bridgesage-init-*"))
     assert record.read_bytes() == original

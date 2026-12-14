@@ -13,6 +13,6 @@ body:
     id: change
     attributes:
       label: Proposed change
-      description: SageDev does not add accounts, hosted services, or a required AI integration.
+      description: BridgeSage does not add accounts, hosted services, or a required AI integration.
     validations:
       required: true

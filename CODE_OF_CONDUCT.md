@@ -2,7 +2,7 @@
 
 ## Our pledge
 
-We want participation in SageDev to be free from harassment for everyone,
+We want participation in BridgeSage to be free from harassment for everyone,
 regardless of age, body size, disability, ethnicity, sex characteristics,
 gender identity and expression, experience, education, socio-economic status,
 nationality, appearance, race, religion, or sexual identity and orientation.

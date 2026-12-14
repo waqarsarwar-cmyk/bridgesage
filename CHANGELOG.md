@@ -17,3 +17,8 @@ have not been executed for that baseline.
 The license is the MIT License, copyright 2026 Waqar Sarwar. Publication is
 still waiting on a founder decision for Git author metadata and the remaining
 release conditions in the project records.
+
+The product name is BridgeSage. The open-source edition is BridgeSage OSS.
+The package and command are `bridgesage`, and project records use
+`.bridgesage`. Development before this rename used the name SageDev. Those
+historical records were not rewritten.
