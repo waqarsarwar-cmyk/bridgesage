@@ -260,9 +260,11 @@ Errors go to stderr. Verification JSON for a nonzero result also goes to stderr.
 - Reports and handoffs can repeat sensitive project text.
 - Each JSON record and input is limited to 8 MiB. A larger write fails before
   replacing the existing record. Windows paths must use local drives.
-- The specification selects the MIT license, subject to a founder-confirmed
-  copyright holder. No `LICENSE` file is shipped until that holder is
-  designated. See [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+SageDev is released under the MIT License. Copyright (c) 2026 Waqar Sarwar.
+The public maintainer is Waqar Sarwar. See [LICENSE](LICENSE).
 
 ## Development
 

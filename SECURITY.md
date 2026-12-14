@@ -26,9 +26,9 @@ vulnerability scanner.
 
 ## Reporting a vulnerability
 
-No public security contact address is designated. Report a vulnerability
-privately to the project maintainers, and do not include live credentials or
-private project data in the report.
+No public security email address is designated. Report a vulnerability
+privately to Waqar Sarwar, the project maintainer, and do not include live
+credentials or private project data in the report.
 
 This repository has not published a release. Do not treat the presence of
 `SECURITY.md` as a claim that an independent security audit is complete.

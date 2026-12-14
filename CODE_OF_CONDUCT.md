@@ -22,9 +22,9 @@ permission are not acceptable.
 
 ## Enforcement
 
-Maintainers may edit or reject issues, discussions, and contributions that
-break this conduct. No public conduct-contact address is designated. Report
-a concern privately to the project maintainers.
+Waqar Sarwar, the project maintainer, may edit or reject issues, discussions,
+and contributions that break this conduct. No public conduct email address is
+designated. Report a concern privately to Waqar Sarwar.
 
 This is a short project conduct statement. It is not a certification, and it
 does not create a moderated public community that does not yet exist.

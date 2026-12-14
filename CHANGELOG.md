@@ -14,5 +14,6 @@ or newer is required. Verification recorded for the implementation baseline
 was Windows on Python 3.14.5. Python 3.11, Linux, macOS, and GitHub Actions
 have not been executed for that baseline.
 
-Publication is waiting on a founder decision for the copyright holder, Git
-author metadata, and the remaining release conditions in the project records.
+The license is the MIT License, copyright 2026 Waqar Sarwar. Publication is
+still waiting on a founder decision for Git author metadata and the remaining
+release conditions in the project records.

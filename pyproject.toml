@@ -7,6 +7,10 @@ name = "sagedev"
 version = "0.1.0"
 description = "Local project records for software development"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "Waqar Sarwar"}]
+maintainers = [{name = "Waqar Sarwar"}]
 requires-python = ">=3.11"
 dependencies = []
 

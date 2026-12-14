@@ -3,6 +3,8 @@
 SageDev is a local Python CLI. Contributions should stay inside the current
 v0.1.0 scope: local records, explicit checks, and readable documentation.
 Do not add network services, accounts, telemetry, or a required AI integration.
+The license is the MIT License. Copyright (c) 2026 Waqar Sarwar. The public
+maintainer is Waqar Sarwar. See `LICENSE`.
 
 ## Setup
 
